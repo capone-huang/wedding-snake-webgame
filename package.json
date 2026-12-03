@@ -1,0 +1,16 @@
+{
+  "name": "wedding-snake-webgame",
+  "version": "1.0.0",
+  "private": true,
+  "description": "500-player wedding/party multiplayer Snake game with Web Host QR lobby and Top-3 live view",
+  "scripts": {
+    "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "build": "npm run build --prefix server && npm run build --prefix client",
+    "start": "npm run start --prefix server",
+    "loadtest": "tsx server/src/loadtest.ts"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2"
+  }
+}
