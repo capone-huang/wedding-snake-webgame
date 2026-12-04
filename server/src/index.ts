@@ -119,6 +119,12 @@ io.on('connection', (socket) => {
     roomManager.clearPlayers(room);
   });
 
+  socket.on('host:reset_totals', () => {
+    const room = roomManager.getRoomByHost(socket.id);
+    if (!room) return;
+    roomManager.resetTotals(room);
+  });
+
   // ---- Player Events ----
   socket.on('player:join', (payload: PlayerJoinPayload, ack?: (res: PlayerJoinAck) => void) => {
     const result = roomManager.joinPlayer(

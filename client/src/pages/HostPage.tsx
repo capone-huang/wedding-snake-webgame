@@ -7,7 +7,6 @@ import { DodgeCanvas } from '../components/DodgeCanvas';
 import { GalaxianCanvas } from '../components/GalaxianCanvas';
 import { ViceCityCanvas } from '../components/ViceCityCanvas';
 import { HostRaceView } from '../components/HostRaceView';
-import { QuizHostView } from '../components/QuizHostView';
 import { soundFX } from '../game/sound';
 import {
   GAME_CATALOG,
@@ -33,6 +32,7 @@ export const HostPage: React.FC = () => {
   const [baseUrl, setBaseUrl] = useState<string>(window.location.origin);
   const [durationSec, setDurationSec] = useState<number>(60);
   const [muted, setMuted] = useState<boolean>(false);
+  const [showGrandPodium, setShowGrandPodium] = useState<boolean>(false);
   const prevPhaseRef = useRef<string>('LOBBY');
   const prevSecRef = useRef<number>(-1);
 
@@ -139,6 +139,11 @@ export const HostPage: React.FC = () => {
     return snapshot.leaderboard.slice(0, 3);
   }, [snapshot]);
 
+  const grandTop3 = useMemo(() => {
+    if (!snapshot?.grandLeaderboard) return [];
+    return snapshot.grandLeaderboard.slice(0, 3);
+  }, [snapshot]);
+
   const currentMeta = snapshot ? getGameMeta(snapshot.gameType) : GAME_CATALOG[0];
 
   const handleSelectGame = (gameType: GameType) => {
@@ -149,6 +154,7 @@ export const HostPage: React.FC = () => {
   };
 
   const handleStart = () => {
+    setShowGrandPodium(false);
     setLiveFrames({});
     socketRef.current?.emit('host:start_game', { durationSec });
   };
@@ -158,13 +164,25 @@ export const HostPage: React.FC = () => {
   };
 
   const handleReset = () => {
+    setShowGrandPodium(false);
     setLiveFrames({});
     socketRef.current?.emit('host:reset_room');
   };
 
   const handleClearPlayers = () => {
+    setShowGrandPodium(false);
     setLiveFrames({});
     socketRef.current?.emit('host:clear_players');
+  };
+
+  const handleResetTotals = () => {
+    socketRef.current?.emit('host:reset_totals');
+  };
+
+  const handleOpenGrandPodium = () => {
+    soundFX.unlockAudio();
+    soundFX.finish();
+    setShowGrandPodium(true);
   };
 
   const handleNewRoom = () => {
@@ -237,7 +255,7 @@ export const HostPage: React.FC = () => {
               {snapshot.playerCount} / {snapshot.maxPlayers}
             </strong>
           </div>
-          {snapshot.phase === 'PLAYING' && snapshot.gameType !== 'quiz' && (
+          {snapshot.phase === 'PLAYING' && (
             <div className="stat-pill">
               <span>剩餘時間</span>
               <strong>{snapshot.remainingSec}s</strong>
@@ -278,7 +296,7 @@ export const HostPage: React.FC = () => {
       )}
 
       {/* LOBBY PHASE — Multi-Game Selector + QR Code + Joiner Wall */}
-      {snapshot.phase === 'LOBBY' && (
+      {snapshot.phase === 'LOBBY' && !showGrandPodium && (
         <div className="lobby-grid">
           <section className="panel qr-card">
             <h2 style={{ margin: 0 }}>📱 手機掃碼一次暢玩全部遊戲</h2>
@@ -325,28 +343,37 @@ export const HostPage: React.FC = () => {
                 >
                   <h2 style={{ margin: 0 }}>🎮 選擇本局遊戲（共 {GAME_CATALOG.length} 款）</h2>
                   <div className="controls-row">
-                    {snapshot.gameType !== 'quiz' && (
-                      <select
-                        className="select-input"
-                        value={durationSec}
-                        onChange={(e) => setDurationSec(Number(e.target.value))}
-                      >
-                        <option value={30}>30 秒</option>
-                        <option value={45}>45 秒</option>
-                        <option value={60}>1 分鐘 (60s)</option>
-                        <option value={90}>1.5 分鐘 (90s)</option>
-                        <option value={120}>2 分鐘 (120s)</option>
-                        <option value={180}>3 分鐘 (180s)</option>
-                        <option value={240}>4 分鐘 (240s)</option>
-                        <option value={300}>5 分鐘 (300s)</option>
-                      </select>
-                    )}
+                    <select
+                      className="select-input"
+                      value={durationSec}
+                      onChange={(e) => setDurationSec(Number(e.target.value))}
+                    >
+                      <option value={30}>30 秒</option>
+                      <option value={45}>45 秒</option>
+                      <option value={60}>1 分鐘 (60s)</option>
+                      <option value={90}>1.5 分鐘 (90s)</option>
+                      <option value={120}>2 分鐘 (120s)</option>
+                      <option value={180}>3 分鐘 (180s)</option>
+                      <option value={240}>4 分鐘 (240s)</option>
+                      <option value={300}>5 分鐘 (300s)</option>
+                    </select>
                     <button
                       className="btn btn-primary"
                       onClick={handleStart}
                       disabled={snapshot.playerCount === 0}
                     >
                       🚀 開始「{currentMeta.name}」（{snapshot.playerCount} 人）
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={handleOpenGrandPodium}
+                      style={{
+                        borderColor: 'rgba(251, 191, 36, 0.65)',
+                        color: 'var(--gold)',
+                      }}
+                      title="顯示全場累計總積分頒獎台"
+                    >
+                      🏆 頒獎台（已賽 {snapshot.roundsPlayed || 0} 場）
                     </button>
                     <button
                       className="btn btn-secondary"
@@ -525,15 +552,6 @@ export const HostPage: React.FC = () => {
             <HostRaceView gameType={snapshot.gameType} leaderboard={snapshot.leaderboard} />
           )}
 
-          {/* 3. Trivia View (Quiz) */}
-          {snapshot.gameType === 'quiz' && (
-            <QuizHostView
-              quizState={snapshot.quizState}
-              leaderboard={snapshot.leaderboard}
-              playerCount={snapshot.playerCount}
-            />
-          )}
-
           {/* Slim Bottom Bar: Rank #4-#10 Ticker + Mini QR */}
           <div className="playing-bottom-bar">
             <div className="ticker-list">
@@ -577,11 +595,80 @@ export const HostPage: React.FC = () => {
         </div>
       )}
 
+      {/* GRAND PODIUM VIEW — Cumulative Total Score across all rounds */}
+      {showGrandPodium && snapshot.phase !== 'PLAYING' && snapshot.phase !== 'COUNTDOWN' && (
+        <section className="panel" style={{ alignItems: 'center', textAlign: 'center', gap: 22 }}>
+          <div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#f39800', letterSpacing: '0.1em' }}>
+              MEDIATEK YEAR-END PARTY · GRAND CHAMPIONSHIP
+            </div>
+            <h2 style={{ margin: '6px 0 0 0', fontSize: '2.3rem', color: 'var(--gold)' }}>
+              🏆 全場累計總積分頒獎台（共 {snapshot.roundsPlayed || 0} 場）
+            </h2>
+          </div>
+
+          {grandTop3.length === 0 ? (
+            <div style={{ padding: '40px 0', color: 'var(--muted)' }}>
+              尚未有累計積分，請先進行至少一場遊戲！
+            </div>
+          ) : (
+            <>
+              <div className="podium-grid">
+                {[1, 0, 2].map((rankIdx) => {
+                  const p = grandTop3[rankIdx];
+                  if (!p) return <div key={rankIdx} />;
+                  return (
+                    <div key={p.id} className={`podium-card ${rankIdx === 0 ? 'first' : ''}`}>
+                      <div style={{ fontSize: rankIdx === 0 ? '2.8rem' : '2rem' }}>
+                        {['🥇', '🥈', '🥉'][rankIdx]}
+                      </div>
+                      <span className="color-dot" style={{ width: 18, height: 18, background: p.color }} />
+                      <strong style={{ fontSize: rankIdx === 0 ? '1.45rem' : '1.1rem' }}>{p.name}</strong>
+                      <strong style={{ color: 'var(--gold)', fontSize: rankIdx === 0 ? '1.85rem' : '1.3rem' }}>
+                        {p.totalScore} 總分
+                      </strong>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ width: '100%', maxWidth: 600 }} className="leaderboard-list">
+                {(snapshot.grandLeaderboard || []).slice(3).map((p, i) => (
+                  <div key={p.id} className="lb-row" style={{ padding: '12px 16px' }}>
+                    <div className="lb-left">
+                      <span className="lb-rank" style={{ width: 36 }}>
+                        #{i + 4}
+                      </span>
+                      <span className="color-dot" style={{ background: p.color }} />
+                      <span className="lb-name">{p.name}</span>
+                    </div>
+                    <span className="lb-score">{p.totalScore} 總分</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="controls-row">
+            <button className="btn btn-primary" onClick={() => setShowGrandPodium(false)}>
+              🔙 返回大廳／繼續下一場
+            </button>
+            <button
+              className="btn btn-danger"
+              onClick={handleResetTotals}
+              disabled={(snapshot.roundsPlayed || 0) === 0}
+            >
+              🧹 歸零累計總分
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* FINISHED PHASE */}
-      {snapshot.phase === 'FINISHED' && (
+      {snapshot.phase === 'FINISHED' && !showGrandPodium && (
         <section className="panel" style={{ alignItems: 'center', textAlign: 'center', gap: 22 }}>
           <h2 style={{ margin: 0, fontSize: '2.1rem', color: 'var(--gold)' }}>
-            🏆 {currentMeta.emoji} {currentMeta.name} 結束！恭喜得獎者
+            🏆 {currentMeta.emoji} {currentMeta.name} 結束！本局前三名
           </h2>
 
           {top3Players.length > 0 && (
@@ -599,6 +686,9 @@ export const HostPage: React.FC = () => {
                     <strong style={{ color: 'var(--gold)', fontSize: rankIdx === 0 ? '1.6rem' : '1.2rem' }}>
                       {p.score} 分
                     </strong>
+                    <span style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+                      累計總分：{p.totalScore}
+                    </span>
                   </div>
                 );
               })}
@@ -615,14 +705,26 @@ export const HostPage: React.FC = () => {
                   <span className="color-dot" style={{ background: p.color }} />
                   <span className="lb-name">{p.name}</span>
                 </div>
-                <span className="lb-score">{p.score} 分</span>
+                <span className="lb-score">
+                  {p.score} 分{' '}
+                  <span style={{ fontSize: '0.8rem', color: 'var(--muted)', fontWeight: 600 }}>
+                    (總 {p.totalScore})
+                  </span>
+                </span>
               </div>
             ))}
           </div>
 
           <div className="controls-row">
             <button className="btn btn-primary" onClick={handleReset}>
-              🔄 回到大廳（可切換下一款遊戲）
+              🔄 回到大廳（換下一款遊戲）
+            </button>
+            <button
+              className="btn btn-secondary"
+              style={{ borderColor: 'rgba(251, 191, 36, 0.7)', color: 'var(--gold)' }}
+              onClick={handleOpenGrandPodium}
+            >
+              🏆 查看全場總積分頒獎台
             </button>
           </div>
         </section>

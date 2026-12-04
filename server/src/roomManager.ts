@@ -19,6 +19,7 @@ export interface PlayerRecord {
   name: string;
   color: string;
   score: number;
+  totalScore: number;
   alive: boolean;
   connected: boolean;
   joinedAt: number;
@@ -45,6 +46,7 @@ export interface Room {
   durationSec: number;
   remainingSec: number;
   countdownSec: number;
+  roundsPlayed: number;
   players: Map<string, PlayerRecord>;
   recentJoiners: Pick<PlayerSummary, 'id' | 'name' | 'color'>[];
   top3Ids: Set<string>;
@@ -112,6 +114,7 @@ export class RoomManager {
       durationSec: 60,
       remainingSec: 60,
       countdownSec: 0,
+      roundsPlayed: 0,
       players: new Map(),
       recentJoiners: [],
       top3Ids: new Set(),
@@ -204,6 +207,7 @@ export class RoomManager {
       name,
       color: safeColor,
       score: 0,
+      totalScore: 0,
       alive: true,
       connected: true,
       joinedAt: Date.now(),
@@ -227,7 +231,6 @@ export class RoomManager {
     if (!ctx) return;
     const { room, player } = ctx;
     if (room.phase !== 'PLAYING') return;
-    if (room.gameType === 'quiz') return; // Quiz scores are server-authoritative
 
     const safeScore = Math.max(0, Math.min(999999, Math.floor(Number(score) || 0)));
     if (player.score !== safeScore || player.alive !== Boolean(alive)) {
@@ -238,64 +241,14 @@ export class RoomManager {
   }
 
   useQuizNeuroPilot(
-    socketId: string,
-    questionIndex: number,
+    _socketId: string,
+    _questionIndex: number,
   ): { ok: boolean; eliminatedIndices?: number[] } {
-    const ctx = this.getPlayerContext(socketId);
-    if (!ctx) return { ok: false };
-    const { room, player } = ctx;
-    if (room.phase !== 'PLAYING' || room.gameType !== 'quiz' || !room.quiz) return { ok: false };
-    const q = room.quiz;
-    if (q.stage !== 'QUESTION' || q.questionIndex !== questionIndex) return { ok: false };
-    if (q.neuroPilotUsedIds.has(player.id) || q.answeredPlayerIds.has(player.id)) {
-      return { ok: false };
-    }
-
-    const currentQ = q.questions[q.questionIndex];
-    const wrongIndices = [0, 1, 2, 3].filter((i) => i !== currentQ.correctIndex);
-    // Shuffle and eliminate 2 wrong answers
-    wrongIndices.sort(() => Math.random() - 0.5);
-    const eliminatedIndices = wrongIndices.slice(0, 2);
-    q.neuroPilotUsedIds.add(player.id);
-    return { ok: true, eliminatedIndices };
+    return { ok: false };
   }
 
-  submitQuizAnswer(socketId: string, questionIndex: number, choiceIndex: number): QuizAnswerAck {
-    const ctx = this.getPlayerContext(socketId);
-    if (!ctx) return { ok: false };
-    const { room, player } = ctx;
-    if (room.phase !== 'PLAYING' || room.gameType !== 'quiz' || !room.quiz) {
-      return { ok: false };
-    }
-
-    const q = room.quiz;
-    if (q.stage !== 'QUESTION' || q.questionIndex !== questionIndex) {
-      return { ok: false };
-    }
-    if (choiceIndex < 0 || choiceIndex > 3) return { ok: false };
-    if (q.answeredPlayerIds.has(player.id)) return { ok: false };
-
-    q.answeredPlayerIds.add(player.id);
-    q.answerCounts[choiceIndex] += 1;
-
-    const currentQ = q.questions[q.questionIndex];
-    const correct = choiceIndex === currentQ.correctIndex;
-    let pointsAwarded = 0;
-
-    if (correct) {
-      const remainingMs = Math.max(0, q.stageEndsAt - Date.now());
-      const speedBonus = Math.round((remainingMs / (QUIZ_QUESTION_SEC * 1000)) * 500);
-      pointsAwarded = 500 + speedBonus;
-      player.score += pointsAwarded;
-    }
-
-    room.dirty = true;
-    return {
-      ok: true,
-      correct,
-      pointsAwarded,
-      totalScore: player.score,
-    };
+  submitQuizAnswer(_socketId: string, _questionIndex: number, _choiceIndex: number): QuizAnswerAck {
+    return { ok: false };
   }
 
   forwardLiveFrame(socketId: string, frame: Omit<LiveBoardFrame, 'playerId' | 'ts'>): void {
@@ -358,32 +311,23 @@ export class RoomManager {
         } else {
           room.phase = 'PLAYING';
           room.dirty = true;
-
-          if (room.gameType === 'quiz') {
-            this.initQuizRound(room);
-          } else {
-            room.remainingSec = room.durationSec;
-            this.io.to(room.roomId).emit('game:start', {
-              gameType: room.gameType,
-              durationSec: room.durationSec,
-              remainingSec: room.remainingSec,
-            });
-            this.tickRoom(room);
-          }
+          room.remainingSec = room.durationSec;
+          this.io.to(room.roomId).emit('game:start', {
+            gameType: room.gameType,
+            durationSec: room.durationSec,
+            remainingSec: room.remainingSec,
+          });
+          this.tickRoom(room);
         }
       } else if (room.phase === 'PLAYING') {
-        if (room.gameType === 'quiz') {
-          this.tickQuizSecond(room);
-        } else {
-          room.remainingSec -= 1;
-          room.dirty = true;
+        room.remainingSec -= 1;
+        room.dirty = true;
 
-          if (room.remainingSec <= 0) {
-            room.remainingSec = 0;
-            this.finishGame(room);
-          } else {
-            this.io.to(room.roomId).emit('game:timer', { remainingSec: room.remainingSec });
-          }
+        if (room.remainingSec <= 0) {
+          room.remainingSec = 0;
+          this.finishGame(room);
+        } else {
+          this.io.to(room.roomId).emit('game:timer', { remainingSec: room.remainingSec });
         }
       }
     }, 1000);
@@ -474,13 +418,26 @@ export class RoomManager {
 
     room.phase = 'FINISHED';
     room.quiz = null;
+    room.roundsPlayed += 1;
     this.clearTop3Streams(room);
 
+    // Accumulate round scores into each player's cumulative totalScore
+    for (const p of room.players.values()) {
+      p.totalScore += p.score;
+    }
+
     const ranked = this.getRankedPlayers(room);
+    const grandRanked = this.getGrandRankedPlayers(room);
+    const grandRankMap = new Map<string, number>();
+    for (let i = 0; i < grandRanked.length; i++) {
+      grandRankMap.set(grandRanked[i].id, i + 1);
+    }
+
     const top10 = ranked.slice(0, 10);
 
     this.io.to(room.roomId).emit('game:finish', {
       leaderboard: top10,
+      grandLeaderboard: grandRanked.slice(0, 10),
       totalPlayers: room.players.size,
     });
 
@@ -492,10 +449,22 @@ export class RoomManager {
           rank: i + 1,
           totalPlayers: ranked.length,
           score: rec.score,
+          totalScore: rec.totalScore,
+          grandRank: grandRankMap.get(rec.id) || i + 1,
         });
       }
     }
 
+    room.dirty = true;
+    this.emitHostSnapshot(room);
+  }
+
+  resetTotals(room: Room): void {
+    room.roundsPlayed = 0;
+    for (const p of room.players.values()) {
+      p.totalScore = 0;
+      p.score = 0;
+    }
     room.dirty = true;
     this.emitHostSnapshot(room);
   }
@@ -523,6 +492,7 @@ export class RoomManager {
 
     room.players.clear();
     room.recentJoiners = [];
+    room.roundsPlayed = 0;
     room.dirty = true;
     this.emitHostSnapshot(room);
   }
@@ -584,7 +554,9 @@ export class RoomManager {
 
   getSnapshot(room: Room): RoomStateSnapshot {
     const ranked = this.getRankedPlayers(room);
+    const grandRanked = this.getGrandRankedPlayers(room);
     const leaderboard = ranked.slice(0, 10);
+    const grandLeaderboard = grandRanked.slice(0, 10);
     const top3Ids = Array.from(room.top3Ids);
 
     let connectedCount = 0;
@@ -601,7 +573,9 @@ export class RoomManager {
       durationSec: room.durationSec,
       remainingSec: room.remainingSec,
       countdownSec: room.countdownSec,
+      roundsPlayed: room.roundsPlayed,
       leaderboard,
+      grandLeaderboard,
       recentJoiners: room.recentJoiners,
       top3Ids,
       quizState: this.getPublicQuizState(room),
@@ -616,6 +590,7 @@ export class RoomManager {
         name: p.name,
         color: p.color,
         score: p.score,
+        totalScore: p.totalScore,
         alive: p.alive,
         connected: p.connected,
       });
@@ -624,6 +599,33 @@ export class RoomManager {
     list.sort((a, b) => {
       if (b.score !== a.score) return b.score - a.score;
       if (a.connected !== b.connected) return a.connected ? -1 : 1;
+      return a.id.localeCompare(b.id);
+    });
+
+    for (let i = 0; i < list.length; i++) {
+      list[i].rank = i + 1;
+    }
+
+    return list;
+  }
+
+  private getGrandRankedPlayers(room: Room): PlayerSummary[] {
+    const list: PlayerSummary[] = [];
+    for (const p of room.players.values()) {
+      list.push({
+        id: p.id,
+        name: p.name,
+        color: p.color,
+        score: p.score,
+        totalScore: p.totalScore,
+        alive: p.alive,
+        connected: p.connected,
+      });
+    }
+
+    list.sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      if (b.score !== a.score) return b.score - a.score;
       return a.id.localeCompare(b.id);
     });
 

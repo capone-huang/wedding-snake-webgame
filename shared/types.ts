@@ -1,7 +1,6 @@
 export type GameType =
   | 'snake'
   | 'redpacket'
-  | 'quiz'
   | 'dodge'
   | 'galaxian'
   | 'vicecity';
@@ -37,15 +36,6 @@ export const GAME_CATALOG: GameMeta[] = [
     shortDesc: '高速分紅雨！狂搶年終紅包與大獎 MTK 金幣，小心別點到炸彈！',
     controlHint: '狂點紅包 (+10) 與 MTK 金幣 (+50)，避開炸彈 (-30)',
     defaultDurationSec: 45,
-    supportsTop3Live: false,
-  },
-  {
-    id: 'quiz',
-    name: '聯發科知識王快問快答',
-    emoji: '❓',
-    shortDesc: '發哥專屬尾牙題庫！4 選 1 極速搶答，考驗你是真發哥人！',
-    controlHint: '看大螢幕 MediaTek 專屬題目，手機 4 選 1 越快答對分數越高',
-    defaultDurationSec: 90,
     supportsTop3Live: false,
   },
   {
@@ -86,6 +76,7 @@ export interface PlayerSummary {
   name: string;
   color: string;
   score: number;
+  totalScore: number;
   alive: boolean;
   connected: boolean;
   rank?: number;
@@ -216,7 +207,9 @@ export interface RoomStateSnapshot {
   durationSec: number;
   remainingSec: number;
   countdownSec: number;
+  roundsPlayed: number;
   leaderboard: PlayerSummary[];
+  grandLeaderboard: PlayerSummary[];
   recentJoiners: Pick<PlayerSummary, 'id' | 'name' | 'color'>[];
   top3Ids: string[];
   quizState?: QuizPublicState | null;

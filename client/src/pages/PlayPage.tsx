@@ -13,7 +13,6 @@ import {
 } from '../game/snakeEngine';
 import { soundFX } from '../game/sound';
 import { RedPacketMobile } from '../games/RedPacketMobile';
-import { QuizMobile } from '../games/QuizMobile';
 import { DodgeMobile } from '../games/DodgeMobile';
 import { GalaxianMobile } from '../games/GalaxianMobile';
 import { ViceCityMobile } from '../games/ViceCityMobile';
@@ -73,6 +72,8 @@ export const PlayPage: React.FC = () => {
     rank: number;
     totalPlayers: number;
     score: number;
+    totalScore?: number;
+    grandRank?: number;
   } | null>(null);
 
   // Snake engine ref + React snapshot
@@ -162,9 +163,18 @@ export const PlayPage: React.FC = () => {
       soundFX.finish();
     });
 
-    socket.on('player:final_rank', (data: { rank: number; totalPlayers: number; score: number }) => {
-      setFinalRank(data);
-    });
+    socket.on(
+      'player:final_rank',
+      (data: {
+        rank: number;
+        totalPlayers: number;
+        score: number;
+        totalScore?: number;
+        grandRank?: number;
+      }) => {
+        setFinalRank(data);
+      },
+    );
 
     socket.on('game:reset', (data?: { gameType?: GameType }) => {
       if (data?.gameType) setGameType(data.gameType);
@@ -372,7 +382,7 @@ export const PlayPage: React.FC = () => {
   };
 
   const meta = getGameMeta(gameType);
-  const lockViewport = joined && phase === 'PLAYING' && gameType !== 'quiz';
+  const lockViewport = joined && phase === 'PLAYING';
 
   return (
     <div
@@ -586,14 +596,6 @@ export const PlayPage: React.FC = () => {
         <RedPacketMobile remainingSec={remainingSec} onScoreChange={emitScore} />
       )}
 
-      {joined && phase === 'PLAYING' && gameType === 'quiz' && (
-        <QuizMobile
-          quizState={quizState}
-          onSubmitAnswer={submitQuizAnswer}
-          onUseNeuroPilot={useQuizNeuroPilot}
-        />
-      )}
-
       {joined && phase === 'PLAYING' && gameType === 'dodge' && (
         <DodgeMobile
           playerId={playerId}
@@ -651,8 +653,23 @@ export const PlayPage: React.FC = () => {
                       : `第 ${finalRank.rank} 名`}
               </div>
               <div style={{ color: 'var(--muted)' }}>
-                共 {finalRank.totalPlayers} 位玩家 · 最終分數：{finalRank.score} 分
+                本局共 {finalRank.totalPlayers} 人 · 本局分數：{finalRank.score} 分
               </div>
+              {typeof finalRank.totalScore === 'number' && (
+                <div
+                  style={{
+                    marginTop: 6,
+                    padding: '10px 16px',
+                    borderRadius: 12,
+                    background: 'rgba(251, 191, 36, 0.14)',
+                    border: '1px solid rgba(251, 191, 36, 0.45)',
+                    fontWeight: 800,
+                    color: 'var(--gold)',
+                  }}
+                >
+                  🏆 全場累計總分：{finalRank.totalScore} 分（總排名第 {finalRank.grandRank || finalRank.rank} 名）
+                </div>
+              )}
             </>
           ) : (
             <div style={{ color: 'var(--muted)' }}>正在統計最終名次...</div>
