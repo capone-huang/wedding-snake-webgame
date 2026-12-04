@@ -106,23 +106,35 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
     const px = (v: number) => (v / 100) * s;
     const sirenRed = Math.floor(Date.now() / 120) % 2 === 0;
 
-    // Draw pickups (cash / diamond / nitro)
+    // Draw pickups (cash / diamond / McDonald's fries nitro 🍟)
     for (const [ix, iy, kind] of frame.pickups) {
       const x = px(ix);
       const y = px(iy);
       ctx.save();
-      ctx.font = `${Math.max(16, Math.floor(s * 0.075))}px system-ui, sans-serif`;
+      ctx.font = `${Math.max(16, Math.floor(s * 0.078))}px system-ui, sans-serif`;
       ctx.shadowBlur = 12;
       ctx.shadowColor = kind === 1 ? '#38bdf8' : kind === 2 ? '#fbbf24' : '#4ade80';
-      ctx.fillText(kind === 1 ? '💎' : kind === 2 ? '⚡' : '💵', x, y);
+      ctx.fillText(kind === 1 ? '💎' : kind === 2 ? '🍟' : '💵', x, y);
       ctx.restore();
     }
 
-    // Draw obstacles (police cruiser / Hsinchu rush-hour scooter 機車)
+    // Draw obstacles (0=police cruiser, 1=scooter 機車, 2=pedestrian 行人)
     for (const [ox, oy, kind] of frame.obstacles) {
       const x = px(ox);
       const y = px(oy);
-      if (kind === 1) {
+      if (kind === 2) {
+        // Crossing Pedestrian (光復路行人)
+        ctx.save();
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+        ctx.beginPath();
+        ctx.arc(x, y, s * 0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = `${Math.max(18, Math.floor(s * 0.082))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🚶', x, y);
+        ctx.restore();
+      } else if (kind === 1) {
         // Top-down Commuter Scooter (竹科下班機車)
         const sw = s * 0.048;
         const sh = s * 0.105;

@@ -111,9 +111,9 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
           const shuffledLanes = [...LANE_CENTERS].sort(() => Math.random() - 0.5);
           for (let i = 0; i < spawnCount; i++) {
             const laneX = shuffledLanes[i];
-            // More bombs & police mixed in as difficulty rises
-            const bombProb = Math.min(0.45, 0.28 + st.stars * 0.03);
-            const kind = Math.random() < bombProb ? 1 : 0; // 0=police, 1=bomb
+            // Fewer police cars (~16%), lots of scooters (~58%) + pedestrians (~26%)
+            const r = Math.random();
+            const kind = r < 0.16 ? 0 : r < 0.74 ? 1 : 2; // 0=police, 1=scooter, 2=pedestrian
             st.obstacles.push([laneX, -8 - i * 4, kind]);
           }
         }
@@ -153,18 +153,23 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         }
         st.pickups = nextPickups;
 
-        // Advance obstacles & check collision (at 3★+, police slightly swerve to intercept!)
+        // Advance obstacles & check collision
         const nextObstacles: [number, number, number][] = [];
         for (const [ox, oy, kind] of st.obstacles) {
-          const ny = oy + roadSpeed * (kind === 0 ? 1.1 : 0.94) * dt;
+          const speedMult = kind === 0 ? 1.1 : kind === 1 ? 0.96 : 0.72;
+          const ny = oy + roadSpeed * speedMult * dt;
           if (ny > 110) continue;
           let nx = ox;
           if (kind === 0 && st.stars >= 3 && ny > 15 && ny < 68) {
             const steer = Math.sign(st.carX - ox) * (st.stars >= 5 ? 11 : 6.5) * dt;
             nx = Math.max(17, Math.min(83, ox + steer));
+          } else if (kind === 2) {
+            // Pedestrians slowly cross horizontally across lanes
+            const crossDir = Math.floor(ox) % 2 === 0 ? 1 : -1;
+            nx = Math.max(17, Math.min(83, ox + crossDir * 9 * dt));
           }
-          const hitW = kind === 1 ? 6.2 : 7.2;
-          const hitH = kind === 1 ? 9.2 : 10.2;
+          const hitW = kind === 2 ? 6.0 : kind === 1 ? 6.2 : 7.2;
+          const hitH = kind === 2 ? 7.2 : kind === 1 ? 9.2 : 10.2;
 
           // Dimensity Auto ADAS Auto-Swerve! Detects imminent collision ahead & swerves to safe lane!
           if (
@@ -325,11 +330,11 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         <div className="swipe-pad">
           <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>
             {frame.nitroActive
-              ? '⚡ 天璣 5G 氮氣無敵衝撞中！'
+              ? '🍟 麥當勞薯條無敵加速衝刺中！'
               : '👈👉 駕駛 Dimensity Auto 衝出竹科光復路！'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 🛵 避開警車與下班機車陣
+            💵 +50 · 💎 +150 · 🍟 麥當勞薯條無敵 · 避開機車 🛵 與行人 🚶
           </div>
         </div>
       ) : (
