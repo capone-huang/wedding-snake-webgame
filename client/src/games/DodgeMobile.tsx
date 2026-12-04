@@ -40,6 +40,9 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
     elapsed: 0,
     lastScoreTick: 0,
     lastSpawn: 0,
+    orbsCollected: 0,
+    slowMoUntil: 0,
+    shield: false,
   });
 
   const [frame, setFrame] = useState<DodgeLiveFrame>(() => ({
@@ -134,15 +137,26 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
           }
         }
 
+        const isSlowMo = Date.now() < st.slowMoUntil;
+        const hazardTimeScale = isSlowMo ? 0.32 : 1;
+
         // Move hazards & check collision
         const nextHazards: Hazard[] = [];
         for (const h of st.hazards) {
-          h.x += h.vx * dt;
-          h.y += h.vy * dt;
+          h.x += h.vx * dt * hazardTimeScale;
+          h.y += h.vy * dt * hazardTimeScale;
           if (h.x < -10 || h.x > 110 || h.y < -10 || h.y > 110) continue;
 
           const dist = Math.hypot(h.x - st.px, h.y - st.py);
           if (dist < h.r + 2.8) {
+            if (st.shield) {
+              // HyperEngine Shield absorbs the P0 Bug & awards +30!
+              st.shield = false;
+              st.score += 30;
+              soundFX.bonus();
+              navigator.vibrate?.([20, 20, 20]);
+              continue;
+            }
             st.alive = false;
             soundFX.crash();
             navigator.vibrate?.(90);
@@ -151,13 +165,21 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
         }
         st.hazards = nextHazards;
 
-        // Collect energy orbs
+        // Collect energy orbs (every 3 orbs triggers MiraVision 144Hz Slow-Mo + HyperEngine Shield!)
         for (let i = st.orbs.length - 1; i >= 0; i--) {
           const [ox, oy] = st.orbs[i];
           if (Math.hypot(ox - st.px, oy - st.py) < 5.5) {
             st.score += 20;
-            soundFX.eat(2);
-            navigator.vibrate?.(12);
+            st.orbsCollected += 1;
+            if (st.orbsCollected % 3 === 0) {
+              st.slowMoUntil = Date.now() + 3500;
+              st.shield = true;
+              soundFX.bonus();
+              navigator.vibrate?.([15, 25, 15]);
+            } else {
+              soundFX.eat(2);
+              navigator.vibrate?.(12);
+            }
             st.orbs[i] = [10 + Math.random() * 80, 10 + Math.random() * 80];
           }
         }
@@ -181,6 +203,8 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
           Math.round(h.r * 10) / 10,
         ]),
         orbs: st.orbs.map(([ox, oy]) => [Math.round(ox), Math.round(oy)]),
+        slowMo: Date.now() < st.slowMoUntil,
+        shield: st.shield,
         score: st.score,
         alive: st.alive,
         ts: Date.now(),
@@ -207,6 +231,8 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
           Math.round(h.r * 10) / 10,
         ]),
         orbs: st.orbs.map(([ox, oy]) => [Math.round(ox), Math.round(oy)]),
+        slowMo: Date.now() < st.slowMoUntil,
+        shield: st.shield,
         score: st.score,
         alive: st.alive,
       });

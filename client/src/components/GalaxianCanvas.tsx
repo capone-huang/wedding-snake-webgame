@@ -103,20 +103,53 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
       ctx.restore();
     }
 
-    // Draw falling powerups (weapon upgrade / shield repair)
+    // Draw falling powerups (0=NPU weapon, 1=shield, 2=Ray-Tracing beam)
     if (frame.powerups) {
       for (const [ux, uy, kind] of frame.powerups) {
         const x = px(ux);
         const y = px(uy);
         ctx.save();
         ctx.shadowBlur = 14;
-        ctx.shadowColor = kind === 0 ? '#fbbf24' : '#f472b6';
+        ctx.shadowColor = kind === 2 ? '#22d3ee' : kind === 0 ? '#fbbf24' : '#f472b6';
         ctx.font = `${Math.max(15, Math.floor(s * 0.068))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(kind === 0 ? '⚡' : '💖', x, y);
+        ctx.fillText(kind === 2 ? '🔆' : kind === 0 ? '⚡' : '💖', x, y);
         ctx.restore();
       }
+    }
+
+    // Hardware Ray-Tracing Piercing Laser Beam!
+    if (typeof frame.rayBeamX === 'number') {
+      const rx = px(frame.rayBeamX);
+      ctx.save();
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.35)';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 24;
+      ctx.fillRect(rx - s * 0.045, 0, s * 0.09, px(88));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx - s * 0.015, 0, s * 0.03, px(88));
+      ctx.restore();
+    }
+
+    // APU AI Homing Missiles (glowing MediaTek Orange diamonds)
+    if (frame.missiles && frame.missiles.length > 0) {
+      ctx.save();
+      ctx.fillStyle = '#f39800';
+      ctx.shadowColor = '#f39800';
+      ctx.shadowBlur = 14;
+      for (const [mx, my] of frame.missiles) {
+        const x = px(mx);
+        const y = px(my);
+        ctx.beginPath();
+        ctx.moveTo(x, y - 7);
+        ctx.lineTo(x + 4, y);
+        ctx.lineTo(x, y + 7);
+        ctx.lineTo(x - 4, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Player lasers

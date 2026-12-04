@@ -80,6 +80,8 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
   const stateRef = useRef({
     shipX: 50,
     bullets: [] as PlayerBullet[],
+    missiles: [] as { x: number; y: number; vx: number; vy: number }[],
+    rayBeamUntil: 0,
     enemyBullets: [] as [number, number, number][], // x, y, vx
     enemies: createWave(1),
     powerups: [] as Powerup[],
@@ -92,6 +94,7 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
     alive: true,
     elapsed: 0,
     lastShot: 0,
+    lastMissile: 0,
     lastDive: 0,
     lastEnemyFire: 0,
   });
@@ -164,6 +167,61 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
           }
         }
 
+        // Launch MediaTek APU AI Homing Missile automatically!
+        const missileCooldown = st.weaponLevel >= 2 ? 1.35 : 2.3;
+        if (st.elapsed - st.lastMissile >= missileCooldown && st.enemies.length > 0) {
+          st.lastMissile = st.elapsed;
+          st.missiles.push({ x: st.shipX, y: 84, vx: 0, vy: -55 });
+        }
+
+        // Move APU AI Homing Missiles (actively curve toward nearest enemy!)
+        const nextMissiles: typeof st.missiles = [];
+        for (const m of st.missiles) {
+          if (st.enemies.length > 0) {
+            let best = st.enemies[0];
+            let bestD = Infinity;
+            for (const e of st.enemies) {
+              const d = Math.hypot(e.x - m.x, e.y - m.y);
+              if (d < bestD) {
+                bestD = d;
+                best = e;
+              }
+            }
+            const ang = Math.atan2(best.y - m.y, best.x - m.x);
+            m.vx += (Math.cos(ang) * 78 - m.vx) * Math.min(1, dt * 6);
+            m.vy += (Math.sin(ang) * 78 - m.vy) * Math.min(1, dt * 6);
+          }
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
+          if (m.y < -4 || m.y > 104 || m.x < -4 || m.x > 104) continue;
+
+          let hitEnemy = false;
+          for (let ei = st.enemies.length - 1; ei >= 0; ei--) {
+            const e = st.enemies[ei];
+            if (Math.hypot(m.x - e.x, m.y - e.y) < 6) {
+              hitEnemy = true;
+              st.score += (e.kind === 2 ? 120 : e.kind === 1 ? 50 : 25) * (e.diving ? 2 : 1);
+              st.enemies.splice(ei, 1);
+              soundFX.eat(3);
+              break;
+            }
+          }
+          if (!hitEnemy) nextMissiles.push(m);
+        }
+        st.missiles = nextMissiles;
+
+        // Hardware Ray-Tracing Piercing Beam slices all enemies in column!
+        if (Date.now() < st.rayBeamUntil) {
+          for (let ei = st.enemies.length - 1; ei >= 0; ei--) {
+            const e = st.enemies[ei];
+            if (Math.abs(e.x - st.shipX) < 6.5) {
+              st.score += (e.kind === 2 ? 120 : e.kind === 1 ? 50 : 25) * 2;
+              st.enemies.splice(ei, 1);
+              soundFX.eat(4);
+            }
+          }
+        }
+
         // Move player bullets
         st.bullets = st.bullets
           .map((b) => ({ ...b, x: b.x + b.vx * dt, y: b.y + b.vy * dt }))
@@ -227,7 +285,10 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
           p.y += 28 * dt;
           if (p.y > 104) continue;
           if (Math.abs(p.x - st.shipX) < 7.5 && Math.abs(p.y - 90) < 7.5) {
-            if (p.kind === 0) {
+            if (p.kind === 2) {
+              st.rayBeamUntil = Date.now() + 950;
+              st.score += 80;
+            } else if (p.kind === 0) {
               st.weaponLevel = Math.min(3, st.weaponLevel + 1);
               st.score += 50;
             } else {
@@ -287,10 +348,12 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
                 st.score += pts;
                 // Gold bosses & divers can drop weapon/shield power-ups!
                 if (
-                  (e.kind === 2 && Math.random() < 0.55) ||
-                  (e.kind === 1 && Math.random() < 0.14)
+                  (e.kind === 2 && Math.random() < 0.65) ||
+                  (e.kind === 1 && Math.random() < 0.18)
                 ) {
-                  const pKind = st.hp < 3 && Math.random() < 0.45 ? 1 : 0;
+                  const r = Math.random();
+                  const pKind =
+                    r < 0.3 ? 2 : st.hp < 3 && r < 0.65 ? 1 : 0; // 2=RayTracing, 1=Shield, 0=NPU
                   st.powerups.push({ x: e.x, y: e.y, kind: pKind });
                 }
                 st.enemies.splice(ei, 1);
@@ -322,11 +385,14 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
         }
       }
 
+      const rayActive = Date.now() < st.rayBeamUntil;
       setFrame({
         gameType: 'galaxian',
         playerId,
         shipX: Math.round(st.shipX * 10) / 10,
         bullets: st.bullets.map((b) => [Math.round(b.x), Math.round(b.y)]),
+        missiles: st.missiles.map((m) => [Math.round(m.x), Math.round(m.y)]),
+        rayBeamX: rayActive ? Math.round(st.shipX * 10) / 10 : null,
         enemyBullets: st.enemyBullets.map(([x, y]) => [Math.round(x), Math.round(y)]),
         enemies: st.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.kind]),
         powerups: st.powerups.map((p) => [Math.round(p.x), Math.round(p.y), p.kind]),
@@ -354,6 +420,8 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
         gameType: 'galaxian',
         shipX: Math.round(st.shipX * 10) / 10,
         bullets: st.bullets.slice(0, 18).map((b) => [Math.round(b.x), Math.round(b.y)]),
+        missiles: st.missiles.slice(0, 6).map((m) => [Math.round(m.x), Math.round(m.y)]),
+        rayBeamX: Date.now() < st.rayBeamUntil ? Math.round(st.shipX * 10) / 10 : null,
         enemyBullets: st.enemyBullets.slice(0, 18).map(([x, y]) => [Math.round(x), Math.round(y)]),
         enemies: st.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.kind]),
         powerups: st.powerups.map((p) => [Math.round(p.x), Math.round(p.y), p.kind]),

@@ -170,6 +170,22 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
     const cw = s * 0.088;
     const ch = s * 0.14;
 
+    // Draw Dimensity Auto ADAS Forward Radar Cone when ready!
+    if (frame.adasReady && frame.alive) {
+      ctx.save();
+      const coneGrad = ctx.createLinearGradient(carX, carY - ch * 0.5, carX, carY - ch * 2.4);
+      coneGrad.addColorStop(0, 'rgba(34, 197, 94, 0.35)');
+      coneGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
+      ctx.fillStyle = coneGrad;
+      ctx.beginPath();
+      ctx.moveTo(carX, carY - ch * 0.45);
+      ctx.lineTo(carX - cw * 1.15, carY - ch * 2.3);
+      ctx.lineTo(carX + cw * 1.15, carY - ch * 2.3);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
     if (frame.nitroActive) {
       // Cyan/gold Nitro flame aura
@@ -202,6 +218,18 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
     ctx.fillRect(carX - cw * 0.38, carY - ch * 0.5, cw * 0.22, ch * 0.08);
     ctx.fillRect(carX + cw * 0.16, carY - ch * 0.5, cw * 0.22, ch * 0.08);
     ctx.restore();
+
+    // Top-left ADAS status badge
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = `900 ${Math.max(11, Math.floor(s * 0.042))}px system-ui, sans-serif`;
+    if (frame.adasSaved) {
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('🛡️ ADAS 緊急自動閃避!', 10, 8);
+    } else if (frame.adasReady) {
+      ctx.fillStyle = '#86efac';
+      ctx.fillText('🛡️ ADAS 就緒', 10, 8);
+    }
 
     // Top-right Wanted Stars (GTA style!)
     const stars = Math.max(1, Math.min(5, frame.stars));

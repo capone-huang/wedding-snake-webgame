@@ -31,6 +31,8 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
     score: 0,
     stars: 1,
     nitroUntil: 0,
+    adasReadyAt: 0,
+    adasSavedUntil: 0,
     alive: true,
     elapsed: 0,
     lastObsSpawn: 0,
@@ -163,6 +165,38 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
           }
           const hitW = kind === 1 ? 8.2 : 7.2;
           const hitH = kind === 1 ? 8.2 : 10.2;
+
+          // Dimensity Auto ADAS Auto-Swerve! Detects imminent collision ahead & swerves to safe lane!
+          if (
+            !nitroActive &&
+            nowMs >= st.adasReadyAt &&
+            ny > 60 &&
+            ny < 80 &&
+            Math.abs(nx - st.carX) < hitW + 2.5
+          ) {
+            // Pick safest lane furthest from current obstacles in danger zone
+            let bestLane = LANE_CENTERS[0];
+            let bestClearance = -1;
+            for (const lane of LANE_CENTERS) {
+              if (Math.abs(lane - nx) < 10) continue;
+              let minDist = 999;
+              for (const [ox2, oy2] of st.obstacles) {
+                if (oy2 > 45 && oy2 < 95) {
+                  minDist = Math.min(minDist, Math.abs(ox2 - lane));
+                }
+              }
+              if (minDist > bestClearance) {
+                bestClearance = minDist;
+                bestLane = lane;
+              }
+            }
+            st.carX = bestLane;
+            st.adasReadyAt = nowMs + 8000; // 8s recharge
+            st.adasSavedUntil = nowMs + 1400;
+            soundFX.bonus();
+            navigator.vibrate?.([15, 20, 15]);
+          }
+
           if (Math.abs(nx - st.carX) < hitW && Math.abs(ny - 84) < hitH) {
             if (nitroActive) {
               // Smash right through during Nitro for +40 bonus!
@@ -197,6 +231,8 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         pickups: st.pickups.map(([x, y, k]) => [Math.round(x), Math.round(y), k]),
         stars: st.stars,
         nitroActive,
+        adasReady: nowMs >= st.adasReadyAt,
+        adasSaved: nowMs < st.adasSavedUntil,
         score: st.score,
         alive: st.alive,
         ts: nowMs,
@@ -221,6 +257,8 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         pickups: st.pickups.slice(0, 12).map(([x, y, k]) => [Math.round(x), Math.round(y), k]),
         stars: st.stars,
         nitroActive: Date.now() < st.nitroUntil,
+        adasReady: Date.now() >= st.adasReadyAt,
+        adasSaved: Date.now() < st.adasSavedUntil,
         score: st.score,
         alive: st.alive,
       });

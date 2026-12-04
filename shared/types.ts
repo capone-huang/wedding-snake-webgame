@@ -119,6 +119,10 @@ export interface SnakeLiveFrame {
   snake: [number, number][];
   food: [number, number];
   bonusFood?: [number, number] | null;
+  /** Pair of 5G Warp Portals [[x1,y1], [x2,y2]] */
+  portals?: [[number, number], [number, number]] | null;
+  /** All-Big-Core Overclock active (wall-wrap + 2x score) */
+  overclock?: boolean;
   direction: Direction;
   score: number;
   combo?: number;
@@ -136,6 +140,10 @@ export interface DodgeLiveFrame {
   hazards: [number, number, number][];
   /** Collectible orbs [x, y] in 0..100 */
   orbs: [number, number][];
+  /** MiraVision 144Hz Bullet-Time active */
+  slowMo?: boolean;
+  /** HyperEngine 1-hit shield active */
+  shield?: boolean;
   score: number;
   alive: boolean;
   ts: number;
@@ -148,11 +156,15 @@ export interface GalaxianLiveFrame {
   shipX: number;
   /** Player bullets [x, y] in 0..100 */
   bullets: [number, number][];
+  /** APU AI Homing Missiles [x, y] in 0..100 */
+  missiles?: [number, number][];
+  /** Hardware Ray-Tracing vertical beam X (when firing) */
+  rayBeamX?: number | null;
   /** Enemy bullets [x, y] in 0..100 */
   enemyBullets: [number, number][];
   /** Enemies [x, y, kind(0=grunt,1=diver,2=boss)] in 0..100 */
   enemies: [number, number, number][];
-  /** Falling powerups [x, y, kind(0=weapon, 1=shield)] */
+  /** Falling powerups [x, y, kind(0=NPU weapon, 1=shield, 2=RayTracing beam)] */
   powerups?: [number, number, number][];
   weaponLevel?: number;
   score: number;
@@ -167,13 +179,17 @@ export interface ViceCityLiveFrame {
   playerId: string;
   /** Player sports car x in 14..86 */
   carX: number;
-  /** Obstacles: [x, y, kind(0=police, 1=roadblock)] */
+  /** Obstacles: [x, y, kind(0=police, 1=bomb)] */
   obstacles: [number, number, number][];
   /** Pickups: [x, y, kind(0=cash, 1=diamond, 2=nitro)] */
   pickups: [number, number, number][];
   /** Wanted level 1..5 */
   stars: number;
   nitroActive: boolean;
+  /** Dimensity Auto ADAS auto-swerve radar ready */
+  adasReady?: boolean;
+  /** Brief flash when ADAS just saved the car */
+  adasSaved?: boolean;
   score: number;
   alive: boolean;
   ts: number;

@@ -167,9 +167,47 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       ctx.restore();
     }
 
+    // Draw 5G Warp Portals (pair of glowing cyan rings)
+    if (frame.portals) {
+      for (const [pxCell, pyCell] of frame.portals) {
+        const cx = pxCell * cell + cell / 2;
+        const cy = pyCell * cell + cell / 2;
+        const pulse = 0.4 + Math.sin(Date.now() / 130) * 0.08;
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = Math.max(2, cell * 0.14);
+        ctx.beginPath();
+        ctx.arc(cx, cy, cell * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#cffafe';
+        ctx.font = `900 ${Math.max(8, Math.floor(cell * 0.44))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('5G', cx, cy);
+        ctx.restore();
+      }
+    }
+
+    // Overclock glowing border when All-Big-Core Overclock is active
+    if (frame.overclock) {
+      ctx.save();
+      ctx.strokeStyle = '#f39800';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(2.5, 2.5, renderSize - 5, renderSize - 5);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = `900 ${Math.max(11, Math.floor(renderSize * 0.04))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('🔥 全大核超頻 2X · 穿牆模式', 10, 8);
+      ctx.restore();
+    }
+
     // Draw snake body
     const snake = frame.snake;
     const flashAlpha = frame.invincible && Math.floor(Date.now() / 110) % 2 === 0 ? 0.45 : 1;
+    const bodyColor = frame.overclock ? '#f39800' : color;
 
     for (let i = snake.length - 1; i >= 0; i--) {
       const [sx, sy] = snake[i];
@@ -179,7 +217,7 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       const y = sy * cell + pad;
       const w = cell - pad * 2;
 
-      ctx.fillStyle = isHead ? '#ffffff' : color;
+      ctx.fillStyle = isHead ? '#ffffff' : bodyColor;
       ctx.globalAlpha =
         flashAlpha * (isHead ? 1 : Math.max(0.45, 1 - (i / (snake.length + 8)) * 0.5));
       ctx.beginPath();

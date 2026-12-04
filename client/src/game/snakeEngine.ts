@@ -13,6 +13,10 @@ export interface SnakeState {
   bonusFood: [number, number] | null;
   bonusExpiresAt: number;
   nextBonusCheckAt: number;
+  /** Pair of 5G Warp Portals */
+  portals: [[number, number], [number, number]];
+  /** All-Big-Core Overclock expiry timestamp (wall-wrap + 2x score) */
+  overclockUntil: number;
   score: number;
   combo: number;
   lastEatAt: number;
@@ -58,15 +62,20 @@ export function createInitialSnakeState(now = Date.now()): SnakeState {
     [9, 10],
     [8, 10],
   ];
+  const food = spawnFreeCell(GRID_SIZE, snake);
+  const p1 = spawnFreeCell(GRID_SIZE, snake, food);
+  const p2 = spawnFreeCell(GRID_SIZE, [...snake, p1], food);
   return {
     gridSize: GRID_SIZE,
     snake,
     direction: 'RIGHT',
     dirQueue: [],
-    food: spawnFreeCell(GRID_SIZE, snake),
+    food,
     bonusFood: null,
     bonusExpiresAt: 0,
-    nextBonusCheckAt: now + 7000,
+    nextBonusCheckAt: now + 6000,
+    portals: [p1, p2],
+    overclockUntil: 0,
     score: 0,
     combo: 1,
     lastEatAt: 0,
@@ -127,18 +136,39 @@ export function stepSnake(state: SnakeState, now = Date.now()): SnakeTickEvent {
   if (state.direction === 'LEFT') nx -= 1;
   if (state.direction === 'RIGHT') nx += 1;
 
+  const isOverclock = now < state.overclockUntil;
   const isInvincible = now < state.invincibleUntil;
 
-  // Wall collision check (wrap while invincible so respawn feels forgiving)
+  // Wall collision check — All-Big-Core Overclock allows wall-wrapping!
   const hitWall = nx < 0 || nx >= state.gridSize || ny < 0 || ny >= state.gridSize;
   if (hitWall) {
-    if (isInvincible) {
+    if (isInvincible || isOverclock) {
       nx = (nx + state.gridSize) % state.gridSize;
       ny = (ny + state.gridSize) % state.gridSize;
     } else {
       triggerCrash(state, now);
       return 'crash';
     }
+  }
+
+  // 5G Warp Portal teleportation!
+  let warped = false;
+  const [p1, p2] = state.portals;
+  if (nx === p1[0] && ny === p1[1]) {
+    nx = p2[0];
+    ny = p2[1];
+    warped = true;
+  } else if (nx === p2[0] && ny === p2[1]) {
+    nx = p1[0];
+    ny = p1[1];
+    warped = true;
+  }
+
+  if (warped) {
+    state.score += isOverclock ? 50 : 25;
+    const np1 = spawnFreeCell(state.gridSize, state.snake, state.food);
+    const np2 = spawnFreeCell(state.gridSize, [...state.snake, np1], state.food);
+    state.portals = [np1, np2];
   }
 
   const ateFood = nx === state.food[0] && ny === state.food[1];
@@ -160,7 +190,7 @@ export function stepSnake(state: SnakeState, now = Date.now()): SnakeTickEvent {
   state.snake.unshift([nx, ny]);
   if (!ateFood && !ateBonus) {
     state.snake.pop();
-    return 'move';
+    return warped ? 'eat' : 'move';
   }
 
   // Update combo
@@ -171,14 +201,17 @@ export function stepSnake(state: SnakeState, now = Date.now()): SnakeTickEvent {
   }
   state.lastEatAt = now;
 
+  const mult = isOverclock ? 2 : 1;
+
   if (ateBonus) {
-    state.score += 50 * state.combo;
+    state.score += 50 * state.combo * mult;
+    state.overclockUntil = now + 5000; // 5s All-Big-Core Overclock!
     state.bonusFood = null;
-    state.nextBonusCheckAt = now + 9000;
+    state.nextBonusCheckAt = now + 8500;
     return 'eat_bonus';
   }
 
-  state.score += 10 * state.combo;
+  state.score += 10 * state.combo * mult;
   state.food = spawnFreeCell(state.gridSize, state.snake, state.bonusFood);
   return 'eat';
 }
@@ -202,6 +235,8 @@ export function toLiveFrame(
     snake: state.snake,
     food: state.food,
     bonusFood: state.bonusFood,
+    portals: state.portals,
+    overclock: now < state.overclockUntil,
     direction: state.direction,
     score: state.score,
     combo: state.combo,

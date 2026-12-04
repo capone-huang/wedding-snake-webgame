@@ -33,6 +33,7 @@ interface QuizRuntime {
   stageRemainingSec: number;
   answerCounts: [number, number, number, number];
   answeredPlayerIds: Set<string>;
+  neuroPilotUsedIds: Set<string>;
 }
 
 export interface Room {
@@ -236,6 +237,29 @@ export class RoomManager {
     }
   }
 
+  useQuizNeuroPilot(
+    socketId: string,
+    questionIndex: number,
+  ): { ok: boolean; eliminatedIndices?: number[] } {
+    const ctx = this.getPlayerContext(socketId);
+    if (!ctx) return { ok: false };
+    const { room, player } = ctx;
+    if (room.phase !== 'PLAYING' || room.gameType !== 'quiz' || !room.quiz) return { ok: false };
+    const q = room.quiz;
+    if (q.stage !== 'QUESTION' || q.questionIndex !== questionIndex) return { ok: false };
+    if (q.neuroPilotUsedIds.has(player.id) || q.answeredPlayerIds.has(player.id)) {
+      return { ok: false };
+    }
+
+    const currentQ = q.questions[q.questionIndex];
+    const wrongIndices = [0, 1, 2, 3].filter((i) => i !== currentQ.correctIndex);
+    // Shuffle and eliminate 2 wrong answers
+    wrongIndices.sort(() => Math.random() - 0.5);
+    const eliminatedIndices = wrongIndices.slice(0, 2);
+    q.neuroPilotUsedIds.add(player.id);
+    return { ok: true, eliminatedIndices };
+  }
+
   submitQuizAnswer(socketId: string, questionIndex: number, choiceIndex: number): QuizAnswerAck {
     const ctx = this.getPlayerContext(socketId);
     if (!ctx) return { ok: false };
@@ -375,6 +399,7 @@ export class RoomManager {
       stageRemainingSec: QUIZ_QUESTION_SEC,
       answerCounts: [0, 0, 0, 0],
       answeredPlayerIds: new Set(),
+      neuroPilotUsedIds: new Set(),
     };
     room.remainingSec = questions.length * (QUIZ_QUESTION_SEC + QUIZ_REVEAL_SEC);
 

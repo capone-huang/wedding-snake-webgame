@@ -154,6 +154,17 @@ io.on('connection', (socket) => {
   });
 
   socket.on(
+    'player:quiz_neuropilot',
+    (
+      payload: { questionIndex: number },
+      ack?: (res: { ok: boolean; eliminatedIndices?: number[] }) => void,
+    ) => {
+      const res = roomManager.useQuizNeuroPilot(socket.id, payload?.questionIndex ?? -1);
+      if (ack) ack(res);
+    },
+  );
+
+  socket.on(
     'player:quiz_answer',
     (payload: QuizAnswerPayload, ack?: (res: QuizAnswerAck) => void) => {
       const res = roomManager.submitQuizAnswer(

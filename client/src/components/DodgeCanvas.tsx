@@ -49,10 +49,15 @@ export const DodgeCanvas: React.FC<DodgeCanvasProps> = ({
     canvas.height = s * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Deep neon cyber background
+    // Deep neon cyber background (cyan-tinted during MiraVision Bullet-Time!)
     const grad = ctx.createRadialGradient(s / 2, s / 2, s * 0.08, s / 2, s / 2, s * 0.72);
-    grad.addColorStop(0, '#131633');
-    grad.addColorStop(1, '#070914');
+    if (frame?.slowMo) {
+      grad.addColorStop(0, '#083344');
+      grad.addColorStop(1, '#050c1a');
+    } else {
+      grad.addColorStop(0, '#131633');
+      grad.addColorStop(1, '#070914');
+    }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, s, s);
 
@@ -107,6 +112,16 @@ export const DodgeCanvas: React.FC<DodgeCanvasProps> = ({
     // Player neon ship/orb
     const [ux, uy] = frame.player;
     ctx.save();
+    if (frame.shield) {
+      // HyperEngine 1-Hit Orange Energy Shield
+      ctx.strokeStyle = '#f39800';
+      ctx.shadowColor = '#f39800';
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(px(ux), px(uy), Math.max(11, s * 0.056), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 18;
@@ -118,6 +133,19 @@ export const DodgeCanvas: React.FC<DodgeCanvasProps> = ({
     ctx.arc(px(ux), px(uy), Math.max(3, s * 0.015), 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    if (frame.slowMo) {
+      ctx.save();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, s - 4, s - 4);
+      ctx.fillStyle = '#67e8f9';
+      ctx.font = `900 ${Math.max(11, Math.floor(s * 0.04))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('⚡ MIRAVISION 144Hz 慢動作', 10, 8);
+      ctx.restore();
+    }
 
     // Subtle MTK watermark
     ctx.fillStyle = 'rgba(243, 152, 0, 0.08)';

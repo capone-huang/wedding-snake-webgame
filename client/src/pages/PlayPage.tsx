@@ -203,6 +203,13 @@ export const PlayPage: React.FC = () => {
     [],
   );
 
+  const useQuizNeuroPilot = useCallback(
+    (questionIndex: number, cb: (res: { ok: boolean; eliminatedIndices?: number[] }) => void) => {
+      socketRef.current?.emit('player:quiz_neuropilot', { questionIndex }, cb);
+    },
+    [],
+  );
+
   // Snake auto-move loop (only active when gameType === 'snake' && phase === 'PLAYING')
   useEffect(() => {
     if (phase !== 'PLAYING' || gameType !== 'snake') return;
@@ -252,6 +259,8 @@ export const PlayPage: React.FC = () => {
         snake: f.snake,
         food: f.food,
         bonusFood: f.bonusFood,
+        portals: f.portals,
+        overclock: f.overclock,
         direction: f.direction,
         score: f.score,
         combo: f.combo,
@@ -571,7 +580,11 @@ export const PlayPage: React.FC = () => {
       )}
 
       {joined && phase === 'PLAYING' && gameType === 'quiz' && (
-        <QuizMobile quizState={quizState} onSubmitAnswer={submitQuizAnswer} />
+        <QuizMobile
+          quizState={quizState}
+          onSubmitAnswer={submitQuizAnswer}
+          onUseNeuroPilot={useQuizNeuroPilot}
+        />
       )}
 
       {joined && phase === 'PLAYING' && gameType === 'dodge' && (
