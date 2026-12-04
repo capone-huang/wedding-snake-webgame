@@ -33,7 +33,6 @@ export const HostPage: React.FC = () => {
   const [baseUrl, setBaseUrl] = useState<string>(window.location.origin);
   const [durationSec, setDurationSec] = useState<number>(60);
   const [muted, setMuted] = useState<boolean>(false);
-  const [bgmOn, setBgmOn] = useState<boolean>(true);
   const prevPhaseRef = useRef<string>('LOBBY');
   const prevSecRef = useRef<number>(-1);
 
@@ -41,37 +40,14 @@ export const HostPage: React.FC = () => {
     soundFX.muted = muted;
   }, [muted]);
 
-  useEffect(() => {
-    soundFX.bgmEnabled = bgmOn;
-  }, [bgmOn]);
-
   // Unlock browser Web Audio on first user click on the Host screen
   useEffect(() => {
     const unlock = () => soundFX.unlockAudio();
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => {
       window.removeEventListener('pointerdown', unlock);
-      soundFX.stopBGM();
     };
   }, []);
-
-  // Automatically switch Host BGM track based on phase & gameType (and speed up in final 10s!)
-  useEffect(() => {
-    if (!snapshot) return;
-    if (snapshot.phase === 'LOBBY') {
-      soundFX.setTempoScale(1);
-      soundFX.startBGM('lobby');
-    } else if (snapshot.phase === 'COUNTDOWN') {
-      soundFX.stopBGM();
-    } else if (snapshot.phase === 'PLAYING') {
-      const urgent = snapshot.gameType !== 'quiz' && snapshot.remainingSec <= 10;
-      soundFX.setTempoScale(urgent ? 1.15 : 1);
-      soundFX.startBGM(snapshot.gameType);
-    } else if (snapshot.phase === 'FINISHED') {
-      soundFX.setTempoScale(1);
-      soundFX.startBGM('finished');
-    }
-  }, [snapshot?.phase, snapshot?.gameType, snapshot?.remainingSec]);
 
   // Play festive Host sound cues on phase / countdown / final 5s transitions
   useEffect(() => {
@@ -267,17 +243,6 @@ export const HostPage: React.FC = () => {
               <strong>{snapshot.remainingSec}s</strong>
             </div>
           )}
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => {
-              soundFX.unlockAudio();
-              setBgmOn((b) => !b);
-            }}
-            title={bgmOn ? '關閉背景音樂 BGM' : '開啟背景音樂 BGM'}
-          >
-            {bgmOn ? '🎵 BGM' : '🎵 關'}
-          </button>
           <button
             type="button"
             className="icon-btn"
