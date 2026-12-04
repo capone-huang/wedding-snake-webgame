@@ -101,6 +101,13 @@ export const PlayPage: React.FC = () => {
     soundFX.muted = muted;
   }, [muted]);
 
+  // Unlock mobile Web Audio on first tap (required by iOS Safari / Android Chrome)
+  useEffect(() => {
+    const unlock = () => soundFX.unlockAudio();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
   useEffect(() => {
     const socket = createGameSocket();
     socketRef.current = socket;
