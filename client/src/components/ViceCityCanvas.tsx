@@ -118,24 +118,39 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
       ctx.restore();
     }
 
-    // Draw obstacles (police cruiser / glowing bomb)
+    // Draw obstacles (police cruiser / asphalt road pothole)
     for (const [ox, oy, kind] of frame.obstacles) {
       const x = px(ox);
       const y = px(oy);
       if (kind === 1) {
-        // Pulsing Highway Bomb
-        const pulse = 1 + Math.sin(Date.now() / 85) * 0.12;
+        // Cracked Asphalt Road Pothole (坑洞)
+        const rx = s * 0.068;
+        const ry = s * 0.048;
         ctx.save();
-        ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
+        // Outer cracked asphalt rim
+        ctx.fillStyle = '#334155';
         ctx.beginPath();
-        ctx.arc(x, y, s * 0.062 * pulse, 0, Math.PI * 2);
+        ctx.ellipse(x, y, rx * 1.15, ry * 1.18, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowColor = '#ef4444';
-        ctx.shadowBlur = 16;
-        ctx.font = `${Math.max(20, Math.floor(s * 0.088 * pulse))}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('💣', x, y);
+        // Deep dark pothole center
+        ctx.fillStyle = '#020617';
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Asphalt crack lines radiating out
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x - rx * 0.9, y);
+        ctx.lineTo(x - rx * 1.35, y - ry * 0.4);
+        ctx.moveTo(x + rx * 0.85, y + ry * 0.2);
+        ctx.lineTo(x + rx * 1.3, y + ry * 0.6);
+        ctx.moveTo(x, y - ry * 0.95);
+        ctx.lineTo(x + rx * 0.3, y - ry * 1.35);
+        ctx.stroke();
         ctx.restore();
       } else {
         // Police Cruiser with flashing red/blue lightbar

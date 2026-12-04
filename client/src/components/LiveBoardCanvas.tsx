@@ -127,12 +127,12 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       return;
     }
 
-    // Subtle MediaTek Dimensity watermark
-    ctx.fillStyle = 'rgba(243, 152, 0, 0.08)';
-    ctx.font = `900 ${Math.max(14, Math.floor(renderSize * 0.075))}px system-ui, sans-serif`;
+    // Subtle AI Data Center watermark
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.08)';
+    ctx.font = `900 ${Math.max(13, Math.floor(renderSize * 0.068))}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('DIMENSITY', renderSize / 2, renderSize / 2);
+    ctx.fillText('AI DATA CENTER', renderSize / 2, renderSize / 2);
 
     // Draw normal food (glowing MediaTek Orange chip core)
     const [fx, fy] = frame.food;
@@ -167,7 +167,7 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       ctx.restore();
     }
 
-    // Draw 5G Warp Portals (pair of glowing cyan rings)
+    // Draw CPO Optical Link Portals (AI Data Center Co-Packaged Optics)
     if (frame.portals) {
       for (const [pxCell, pyCell] of frame.portals) {
         const cx = pxCell * cell + cell / 2;
@@ -182,15 +182,15 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
         ctx.arc(cx, cy, cell * pulse, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fillStyle = '#cffafe';
-        ctx.font = `900 ${Math.max(8, Math.floor(cell * 0.44))}px system-ui, sans-serif`;
+        ctx.font = `900 ${Math.max(7, Math.floor(cell * 0.36))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('5G', cx, cy);
+        ctx.fillText('CPO', cx, cy);
         ctx.restore();
       }
     }
 
-    // Overclock glowing border when All-Big-Core Overclock is active
+    // Overclock glowing border when 224G SerDes Overclock is active
     if (frame.overclock) {
       ctx.save();
       ctx.strokeStyle = '#f39800';
@@ -200,7 +200,7 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       ctx.font = `900 ${Math.max(11, Math.floor(renderSize * 0.04))}px system-ui, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillText('🔥 全大核超頻 2X · 穿牆模式', 10, 8);
+      ctx.fillText('🔥 224G SerDes 超頻 2X · 穿牆', 10, 8);
       ctx.restore();
     }
 

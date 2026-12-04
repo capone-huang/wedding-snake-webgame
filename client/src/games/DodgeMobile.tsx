@@ -172,7 +172,7 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
             st.score += 20;
             st.orbsCollected += 1;
             if (st.orbsCollected % 3 === 0) {
-              st.slowMoUntil = Date.now() + 3500;
+              st.slowMoUntil = Date.now() + 2000;
               st.shield = true;
               soundFX.bonus();
               navigator.vibrate?.([15, 25, 15]);

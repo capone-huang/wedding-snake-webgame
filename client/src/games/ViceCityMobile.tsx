@@ -329,7 +329,7 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
               : '👈👉 駕駛 Dimensity Auto 衝出竹科光復路！'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 💣 避開警車與加班炸彈
+            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 🕳️ 避開警車與馬路坑洞
           </div>
         </div>
       ) : (

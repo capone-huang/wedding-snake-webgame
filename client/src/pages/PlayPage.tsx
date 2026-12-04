@@ -553,7 +553,7 @@ export const PlayPage: React.FC = () => {
                 👆 在畫面任意處滑動控制方向
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                🟠 聯發橘晶片 +10 · 🔶 天璣 9400 +50 · ⚠️ 撞牆即 Game Over
+                🟠 AI Token +10 · 🔶 Custom ASIC +50 (224G 穿牆) · 🔵 CPO 光學傳送門
               </div>
             </div>
           ) : (
