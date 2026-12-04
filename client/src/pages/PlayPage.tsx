@@ -13,7 +13,6 @@ import {
 } from '../game/snakeEngine';
 import { soundFX } from '../game/sound';
 import { RedPacketMobile } from '../games/RedPacketMobile';
-import { ShakeMobile } from '../games/ShakeMobile';
 import { QuizMobile } from '../games/QuizMobile';
 import { DodgeMobile } from '../games/DodgeMobile';
 import { GalaxianMobile } from '../games/GalaxianMobile';
@@ -564,10 +563,6 @@ export const PlayPage: React.FC = () => {
 
       {joined && phase === 'PLAYING' && gameType === 'redpacket' && (
         <RedPacketMobile remainingSec={remainingSec} onScoreChange={emitScore} />
-      )}
-
-      {joined && phase === 'PLAYING' && gameType === 'shake' && (
-        <ShakeMobile remainingSec={remainingSec} color={color} onScoreChange={emitScore} />
       )}
 
       {joined && phase === 'PLAYING' && gameType === 'quiz' && (

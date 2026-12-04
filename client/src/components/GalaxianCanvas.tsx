@@ -103,11 +103,28 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
       ctx.restore();
     }
 
+    // Draw falling powerups (weapon upgrade / shield repair)
+    if (frame.powerups) {
+      for (const [ux, uy, kind] of frame.powerups) {
+        const x = px(ux);
+        const y = px(uy);
+        ctx.save();
+        ctx.shadowBlur = 14;
+        ctx.shadowColor = kind === 0 ? '#fbbf24' : '#f472b6';
+        ctx.font = `${Math.max(15, Math.floor(s * 0.068))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(kind === 0 ? '⚡' : '💖', x, y);
+        ctx.restore();
+      }
+    }
+
     // Player lasers
     ctx.save();
-    ctx.fillStyle = '#38bdf8';
-    ctx.shadowColor = '#38bdf8';
-    ctx.shadowBlur = 10;
+    const wLv = frame.weaponLevel || 1;
+    ctx.fillStyle = wLv >= 3 ? '#fbbf24' : wLv === 2 ? '#22d3ee' : '#38bdf8';
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 12;
     for (const [bx, by] of frame.bullets) {
       ctx.fillRect(px(bx) - 2, px(by) - 8, 4, 14);
     }
@@ -150,12 +167,13 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
     ctx.fill();
     ctx.restore();
 
-    // Top-left HUD on canvas (Wave & Hearts)
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    // Top-left HUD on canvas (Wave, Weapon Lv & Hearts)
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
     ctx.font = `700 ${Math.max(11, Math.floor(s * 0.04))}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`WAVE ${frame.wave}`, 10, 8);
+    const wLabel = (frame.weaponLevel || 1) >= 3 ? '⚡MAX' : `⚡LV${frame.weaponLevel || 1}`;
+    ctx.fillText(`W${frame.wave} ${wLabel}`, 10, 8);
     ctx.textAlign = 'right';
     ctx.fillText('❤️'.repeat(Math.max(0, frame.hp)), s - 10, 8);
 

@@ -1,7 +1,6 @@
 export type GameType =
   | 'snake'
   | 'redpacket'
-  | 'shake'
   | 'quiz'
   | 'dodge'
   | 'galaxian'
@@ -35,18 +34,9 @@ export const GAME_CATALOG: GameMeta[] = [
     id: 'redpacket',
     name: '天降紅包雨',
     emoji: '🧧',
-    shortDesc: '限時搶紅包與金元寶，小心別點到炸彈！',
-    controlHint: '狂點掉落的紅包 (+10) 與金元寶 (+50)，避開炸彈 (-30)',
+    shortDesc: '高速紅包雨！限時狂搶紅包與金元寶，小心別點到炸彈！',
+    controlHint: '狂點高速掉落的紅包 (+10) 與金元寶 (+50)，避開炸彈 (-30)',
     defaultDurationSec: 45,
-    supportsTop3Live: false,
-  },
-  {
-    id: 'shake',
-    name: '瘋狂搖手機賽跑',
-    emoji: '📱',
-    shortDesc: '用力搖晃手機（或狂點螢幕）衝刺賽跑，大螢幕即時競速！',
-    controlHint: '用力上下搖晃手機，或雙指連點加速條全力衝刺',
-    defaultDurationSec: 30,
     supportsTop3Live: false,
   },
   {
@@ -80,8 +70,8 @@ export const GAME_CATALOG: GameMeta[] = [
     id: 'vicecity',
     name: '罪惡都市大逃亡',
     emoji: '🌴',
-    shortDesc: 'GTA 6 邁阿密霓虹風格！飆車搶美金鑽石、閃避五星通緝警車！',
-    controlHint: '手指左右拖曳變換車道，搶美金 (+50) 與鑽石 (+150)，避開警車與路障',
+    shortDesc: 'GTA 6 邁阿密霓虹風格！飆車搶美金鑽石、閃避警車與公路炸彈！',
+    controlHint: '手指左右拖曳變換車道，搶美金 (+50) 與鑽石 (+150)，避開警車與炸彈 💣',
     defaultDurationSec: 60,
     supportsTop3Live: true,
   },
@@ -162,6 +152,9 @@ export interface GalaxianLiveFrame {
   enemyBullets: [number, number][];
   /** Enemies [x, y, kind(0=grunt,1=diver,2=boss)] in 0..100 */
   enemies: [number, number, number][];
+  /** Falling powerups [x, y, kind(0=weapon, 1=shield)] */
+  powerups?: [number, number, number][];
+  weaponLevel?: number;
   score: number;
   hp: number;
   wave: number;

@@ -80,12 +80,14 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
       if (st.alive) {
         st.elapsed += dt;
 
-        // Wanted level scales 1..5 with score
-        st.stars = Math.min(5, 1 + Math.floor(st.score / 250));
+        // Wanted level scales 1..5 with both score AND survival time
+        const timeTier = Math.floor(st.elapsed / 12);
+        const scoreTier = Math.floor(st.score / 250);
+        st.stars = Math.min(5, 1 + Math.max(timeTier, scoreTier));
 
         // Keyboard movement for desktop testing
-        if (keysRef.current.has('arrowleft') || keysRef.current.has('a')) st.carX -= 68 * dt;
-        if (keysRef.current.has('arrowright') || keysRef.current.has('d')) st.carX += 68 * dt;
+        if (keysRef.current.has('arrowleft') || keysRef.current.has('a')) st.carX -= 72 * dt;
+        if (keysRef.current.has('arrowright') || keysRef.current.has('d')) st.carX += 72 * dt;
         st.carX = Math.max(17, Math.min(83, st.carX));
 
         // Distance cash bonus (+10 every second, x2 during Nitro)
@@ -94,15 +96,24 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
           st.score += nitroActive ? 20 : 10;
         }
 
-        const roadSpeed = (40 + st.stars * 8) * (nitroActive ? 1.55 : 1);
+        // Smoothly escalating highway speed over time & stars
+        const timeRamp = Math.min(36, st.elapsed * 0.72);
+        const roadSpeed = (42 + st.stars * 7 + timeRamp) * (nitroActive ? 1.5 : 1);
 
-        // Spawn police cruisers & roadblocks
-        const obsCooldown = Math.max(0.38, 0.92 - st.stars * 0.1);
+        // Spawn police cruisers & bombs with escalating frequency and multi-lane waves
+        const obsCooldown = Math.max(0.26, 0.84 - st.stars * 0.08 - st.elapsed * 0.0055);
         if (st.elapsed - st.lastObsSpawn >= obsCooldown) {
           st.lastObsSpawn = st.elapsed;
-          const laneX = LANE_CENTERS[Math.floor(Math.random() * LANE_CENTERS.length)];
-          const kind = Math.random() < 0.28 ? 1 : 0; // 0=police, 1=roadblock
-          st.obstacles.push([laneX, -8, kind]);
+          const multiChance = st.elapsed > 18 ? Math.min(0.55, (st.elapsed - 18) * 0.015) : 0;
+          const spawnCount = Math.random() < multiChance ? 2 : 1;
+          const shuffledLanes = [...LANE_CENTERS].sort(() => Math.random() - 0.5);
+          for (let i = 0; i < spawnCount; i++) {
+            const laneX = shuffledLanes[i];
+            // More bombs & police mixed in as difficulty rises
+            const bombProb = Math.min(0.45, 0.28 + st.stars * 0.03);
+            const kind = Math.random() < bombProb ? 1 : 0; // 0=police, 1=bomb
+            st.obstacles.push([laneX, -8 - i * 4, kind]);
+          }
         }
 
         // Spawn cash, diamonds, nitro
@@ -140,14 +151,19 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         }
         st.pickups = nextPickups;
 
-        // Advance obstacles & check collision
+        // Advance obstacles & check collision (at 3★+, police slightly swerve to intercept!)
         const nextObstacles: [number, number, number][] = [];
         for (const [ox, oy, kind] of st.obstacles) {
-          const ny = oy + roadSpeed * (kind === 0 ? 1.08 : 0.92) * dt;
+          const ny = oy + roadSpeed * (kind === 0 ? 1.1 : 0.94) * dt;
           if (ny > 110) continue;
-          const hitW = kind === 1 ? 9.5 : 7.2;
-          const hitH = kind === 1 ? 7.5 : 10.5;
-          if (Math.abs(ox - st.carX) < hitW && Math.abs(ny - 84) < hitH) {
+          let nx = ox;
+          if (kind === 0 && st.stars >= 3 && ny > 15 && ny < 68) {
+            const steer = Math.sign(st.carX - ox) * (st.stars >= 5 ? 11 : 6.5) * dt;
+            nx = Math.max(17, Math.min(83, ox + steer));
+          }
+          const hitW = kind === 1 ? 8.2 : 7.2;
+          const hitH = kind === 1 ? 8.2 : 10.2;
+          if (Math.abs(nx - st.carX) < hitW && Math.abs(ny - 84) < hitH) {
             if (nitroActive) {
               // Smash right through during Nitro for +40 bonus!
               st.score += 40;
@@ -160,7 +176,7 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
               navigator.vibrate?.(100);
             }
           }
-          nextObstacles.push([ox, ny, kind]);
+          nextObstacles.push([nx, ny, kind]);
         }
         st.obstacles = nextObstacles;
 
@@ -273,7 +289,7 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
             {frame.nitroActive ? '⚡ NITRO 氮氣無敵衝撞中！' : '👈👉 左右拖曳穿梭車道逃避警車'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            💵 +50 · 💎 +150 · ⚡ 氮氣無敵撞飛警車
+            💵 +50 · 💎 +150 · ⚡ 氮氣無敵 · 💣 炸彈與警車一碰即 BUSTED
           </div>
         </div>
       ) : (

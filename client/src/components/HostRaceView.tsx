@@ -6,18 +6,16 @@ interface HostRaceViewProps {
   leaderboard: PlayerSummary[];
 }
 
-export const HostRaceView: React.FC<HostRaceViewProps> = ({ gameType, leaderboard }) => {
+export const HostRaceView: React.FC<HostRaceViewProps> = ({ leaderboard }) => {
   const top10 = leaderboard.slice(0, 10);
   const maxScore = Math.max(100, top10[0]?.score || 100);
-  const unit = gameType === 'shake' ? 'm' : ' 分';
-  const icon = gameType === 'shake' ? '🏃' : '🧧';
+  const unit = ' 分';
+  const icon = '🧧';
 
   return (
     <div className="race-stage">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, fontSize: '1.5rem' }}>
-          {gameType === 'shake' ? '🏁 即時搖晃衝刺賽道 Top 10' : '🧧 即時紅包搶分榜 Top 10'}
-        </h2>
+        <h2 style={{ margin: 0, fontSize: '1.5rem' }}>🧧 即時紅包搶分榜 Top 10</h2>
         <span style={{ color: 'var(--muted)', fontWeight: 700 }}>
           領先分數：{top10[0]?.score || 0}
           {unit}

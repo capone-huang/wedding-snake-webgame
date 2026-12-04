@@ -18,20 +18,37 @@ interface Enemy {
   y: number;
   baseX: number;
   baseY: number;
-  kind: number; // 0=grunt(20pts), 1=diver(40pts), 2=boss(80pts)
+  kind: number; // 0=grunt(25pts), 1=diver(50pts), 2=boss(120pts, 2 HP)
+  hp: number;
   diving: boolean;
+  diveAge: number;
+  divePhase: number;
   vx: number;
   vy: number;
+}
+
+interface PlayerBullet {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+}
+
+interface Powerup {
+  x: number;
+  y: number;
+  kind: number; // 0=weapon upgrade, 1=shield repair
 }
 
 function createWave(wave: number): Enemy[] {
   const enemies: Enemy[] = [];
   const rows = 4;
-  const cols = 6;
+  const cols = Math.min(7, 5 + Math.floor((wave + 1) / 2));
+  const spacing = 74 / Math.max(1, cols - 1);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const bx = 18 + c * 12.8;
-      const by = 14 + r * 9.5;
+      const bx = 13 + c * spacing;
+      const by = 13 + r * 9.2;
       const kind = r === 0 ? 2 : r === 1 ? 1 : 0;
       enemies.push({
         x: bx,
@@ -39,13 +56,15 @@ function createWave(wave: number): Enemy[] {
         baseX: bx,
         baseY: by,
         kind,
+        hp: kind === 2 ? 2 : 1,
         diving: false,
+        diveAge: 0,
+        divePhase: Math.random() * Math.PI * 2,
         vx: 0,
         vy: 0,
       });
     }
   }
-  void wave;
   return enemies;
 }
 
@@ -60,9 +79,11 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
 }) => {
   const stateRef = useRef({
     shipX: 50,
-    bullets: [] as [number, number][],
-    enemyBullets: [] as [number, number][],
+    bullets: [] as PlayerBullet[],
+    enemyBullets: [] as [number, number, number][], // x, y, vx
     enemies: createWave(1),
+    powerups: [] as Powerup[],
+    weaponLevel: 1,
     formationDir: 1,
     formationOffset: 0,
     score: 0,
@@ -82,6 +103,8 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
     bullets: [],
     enemyBullets: [],
     enemies: [],
+    powerups: [],
+    weaponLevel: 1,
     score: 0,
     hp: 3,
     wave: 1,
@@ -118,58 +141,76 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
 
         // Keyboard movement
         if (keysRef.current.has('arrowleft') || keysRef.current.has('a')) {
-          st.shipX -= 64 * dt;
+          st.shipX -= 68 * dt;
         }
         if (keysRef.current.has('arrowright') || keysRef.current.has('d')) {
-          st.shipX += 64 * dt;
+          st.shipX += 68 * dt;
         }
         st.shipX = Math.max(7, Math.min(93, st.shipX));
 
-        // Auto-fire laser every 0.24s
-        if (st.elapsed - st.lastShot >= 0.24) {
+        // Auto-fire laser (scales with weaponLevel: 1=single, 2=twin, 3=triple spread!)
+        const shotCooldown = st.weaponLevel >= 3 ? 0.2 : 0.22;
+        if (st.elapsed - st.lastShot >= shotCooldown) {
           st.lastShot = st.elapsed;
-          st.bullets.push([st.shipX, 84]);
+          if (st.weaponLevel === 1) {
+            st.bullets.push({ x: st.shipX, y: 84, vx: 0, vy: -102 });
+          } else if (st.weaponLevel === 2) {
+            st.bullets.push({ x: st.shipX - 3.2, y: 84, vx: 0, vy: -106 });
+            st.bullets.push({ x: st.shipX + 3.2, y: 84, vx: 0, vy: -106 });
+          } else {
+            st.bullets.push({ x: st.shipX, y: 83, vx: 0, vy: -112 });
+            st.bullets.push({ x: st.shipX - 3.2, y: 84, vx: -18, vy: -108 });
+            st.bullets.push({ x: st.shipX + 3.2, y: 84, vx: 18, vy: -108 });
+          }
         }
 
         // Move player bullets
         st.bullets = st.bullets
-          .map(([bx, by]): [number, number] => [bx, by - 95 * dt])
-          .filter(([, by]) => by > -4);
+          .map((b) => ({ ...b, x: b.x + b.vx * dt, y: b.y + b.vy * dt }))
+          .filter((b) => b.y > -4 && b.x > -4 && b.x < 104);
 
         // Move formation sway
-        const swaySpeed = 12 + st.wave * 3;
+        const swaySpeed = 13 + st.wave * 3.5;
         st.formationOffset += st.formationDir * swaySpeed * dt;
-        if (st.formationOffset > 10) st.formationDir = -1;
-        if (st.formationOffset < -10) st.formationDir = 1;
+        if (st.formationOffset > 9) st.formationDir = -1;
+        if (st.formationOffset < -9) st.formationDir = 1;
 
-        // Trigger a Galaxian diving attack periodically
-        const diveCooldown = Math.max(0.7, 1.8 - st.wave * 0.18);
+        // Trigger Galaxian curved squad dives (1..3 aliens at once as wave grows!)
+        const diveCooldown = Math.max(0.55, 1.55 - st.wave * 0.18);
         if (st.elapsed - st.lastDive >= diveCooldown && st.enemies.length > 0) {
           st.lastDive = st.elapsed;
           const candidates = st.enemies.filter((e) => !e.diving);
-          if (candidates.length > 0) {
-            const diver = candidates[Math.floor(Math.random() * candidates.length)];
+          const squadSize = Math.min(candidates.length, st.wave >= 3 ? 3 : st.wave >= 2 ? 2 : 1);
+          for (let s = 0; s < squadSize; s++) {
+            const idx = Math.floor(Math.random() * candidates.length);
+            const diver = candidates.splice(idx, 1)[0];
+            if (!diver) break;
             diver.diving = true;
+            diver.diveAge = 0;
             const dx = st.shipX - diver.x;
-            diver.vx = Math.max(-28, Math.min(28, dx * 0.7));
-            diver.vy = 32 + st.wave * 4;
+            diver.vx = Math.max(-24, Math.min(24, dx * 0.55));
+            diver.vy = 34 + st.wave * 5;
           }
         }
 
-        // Enemy fire
-        const fireCooldown = Math.max(0.55, 1.35 - st.wave * 0.14);
+        // Enemy fire (aimed slightly toward player on higher waves)
+        const fireCooldown = Math.max(0.38, 1.15 - st.wave * 0.14);
         if (st.elapsed - st.lastEnemyFire >= fireCooldown && st.enemies.length > 0) {
           st.lastEnemyFire = st.elapsed;
-          const shooter = st.enemies[Math.floor(Math.random() * st.enemies.length)];
-          st.enemyBullets.push([shooter.x, shooter.y + 3]);
+          const divers = st.enemies.filter((e) => e.diving);
+          const pool = divers.length > 0 && Math.random() < 0.65 ? divers : st.enemies;
+          const shooter = pool[Math.floor(Math.random() * pool.length)];
+          const aimVx = st.wave >= 2 ? Math.max(-18, Math.min(18, (st.shipX - shooter.x) * 0.35)) : 0;
+          st.enemyBullets.push([shooter.x, shooter.y + 3, aimVx]);
         }
 
-        // Move enemies
+        // Move enemies (curved sine-wave swoop when diving!)
         for (const e of st.enemies) {
           if (e.diving) {
-            e.x += e.vx * dt;
+            e.diveAge += dt;
+            const curve = Math.sin(e.diveAge * 5.2 + e.divePhase) * 32;
+            e.x = Math.max(5, Math.min(95, e.x + (e.vx + curve) * dt));
             e.y += e.vy * dt;
-            // Wrap back to top formation if missed player
             if (e.y > 104) {
               e.diving = false;
               e.y = e.baseY;
@@ -180,28 +221,52 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
           }
         }
 
+        // Move & collect powerups
+        const nextPowerups: Powerup[] = [];
+        for (const p of st.powerups) {
+          p.y += 28 * dt;
+          if (p.y > 104) continue;
+          if (Math.abs(p.x - st.shipX) < 7.5 && Math.abs(p.y - 90) < 7.5) {
+            if (p.kind === 0) {
+              st.weaponLevel = Math.min(3, st.weaponLevel + 1);
+              st.score += 50;
+            } else {
+              st.hp = Math.min(3, st.hp + 1);
+              st.score += 30;
+            }
+            soundFX.bonus();
+            navigator.vibrate?.([15, 20, 15]);
+            continue;
+          }
+          nextPowerups.push(p);
+        }
+        st.powerups = nextPowerups;
+
         // Move enemy bullets & check player hit
-        const nextEB: [number, number][] = [];
-        for (const [bx, by] of st.enemyBullets) {
-          const ny = by + (42 + st.wave * 4) * dt;
-          if (ny > 104) continue;
-          if (Math.abs(bx - st.shipX) < 5 && Math.abs(ny - 90) < 5) {
+        const nextEB: [number, number, number][] = [];
+        for (const [bx, by, bvx] of st.enemyBullets) {
+          const nx = bx + bvx * dt;
+          const ny = by + (46 + st.wave * 4.5) * dt;
+          if (ny > 104 || nx < -4 || nx > 104) continue;
+          if (Math.abs(nx - st.shipX) < 4.8 && Math.abs(ny - 90) < 4.8) {
             st.hp -= 1;
+            st.weaponLevel = Math.max(1, st.weaponLevel - 1);
             soundFX.crash();
             navigator.vibrate?.(80);
             if (st.hp <= 0) st.alive = false;
             continue;
           }
-          nextEB.push([bx, ny]);
+          nextEB.push([nx, ny, bvx]);
         }
         st.enemyBullets = nextEB;
 
         // Check diving enemy colliding with player
         for (let i = st.enemies.length - 1; i >= 0; i--) {
           const e = st.enemies[i];
-          if (Math.hypot(e.x - st.shipX, e.y - 90) < 6.5) {
+          if (Math.hypot(e.x - st.shipX, e.y - 90) < 6.4) {
             st.enemies.splice(i, 1);
             st.hp -= 1;
+            st.weaponLevel = Math.max(1, st.weaponLevel - 1);
             soundFX.crash();
             navigator.vibrate?.(90);
             if (st.hp <= 0) st.alive = false;
@@ -210,17 +275,30 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
 
         // Check player bullets hitting enemies
         for (let bi = st.bullets.length - 1; bi >= 0; bi--) {
-          const [bx, by] = st.bullets[bi];
+          const b = st.bullets[bi];
           let hit = false;
           for (let ei = st.enemies.length - 1; ei >= 0; ei--) {
             const e = st.enemies[ei];
-            if (Math.abs(bx - e.x) < 4.8 && Math.abs(by - e.y) < 4.8) {
-              const pts = (e.kind === 2 ? 80 : e.kind === 1 ? 40 : 20) * (e.diving ? 2 : 1);
-              st.score += pts;
-              st.enemies.splice(ei, 1);
+            if (Math.abs(b.x - e.x) < 4.8 && Math.abs(b.y - e.y) < 4.8) {
               hit = true;
-              soundFX.eat(e.kind + 1);
-              navigator.vibrate?.(10);
+              e.hp -= 1;
+              if (e.hp <= 0) {
+                const pts = (e.kind === 2 ? 120 : e.kind === 1 ? 50 : 25) * (e.diving ? 2 : 1);
+                st.score += pts;
+                // Gold bosses & divers can drop weapon/shield power-ups!
+                if (
+                  (e.kind === 2 && Math.random() < 0.55) ||
+                  (e.kind === 1 && Math.random() < 0.14)
+                ) {
+                  const pKind = st.hp < 3 && Math.random() < 0.45 ? 1 : 0;
+                  st.powerups.push({ x: e.x, y: e.y, kind: pKind });
+                }
+                st.enemies.splice(ei, 1);
+                soundFX.eat(e.kind + 1);
+                navigator.vibrate?.(10);
+              } else {
+                soundFX.tick();
+              }
               break;
             }
           }
@@ -230,7 +308,7 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
         // Next wave!
         if (st.enemies.length === 0) {
           st.wave += 1;
-          st.score += 100;
+          st.score += 150;
           st.enemies = createWave(st.wave);
           soundFX.bonus();
         }
@@ -248,9 +326,11 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
         gameType: 'galaxian',
         playerId,
         shipX: Math.round(st.shipX * 10) / 10,
-        bullets: st.bullets.map(([x, y]) => [Math.round(x), Math.round(y)]),
+        bullets: st.bullets.map((b) => [Math.round(b.x), Math.round(b.y)]),
         enemyBullets: st.enemyBullets.map(([x, y]) => [Math.round(x), Math.round(y)]),
         enemies: st.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.kind]),
+        powerups: st.powerups.map((p) => [Math.round(p.x), Math.round(p.y), p.kind]),
+        weaponLevel: st.weaponLevel,
         score: st.score,
         hp: st.hp,
         wave: st.wave,
@@ -273,9 +353,11 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
       onEmitFrame({
         gameType: 'galaxian',
         shipX: Math.round(st.shipX * 10) / 10,
-        bullets: st.bullets.slice(0, 12).map(([x, y]) => [Math.round(x), Math.round(y)]),
-        enemyBullets: st.enemyBullets.slice(0, 16).map(([x, y]) => [Math.round(x), Math.round(y)]),
+        bullets: st.bullets.slice(0, 18).map((b) => [Math.round(b.x), Math.round(b.y)]),
+        enemyBullets: st.enemyBullets.slice(0, 18).map(([x, y]) => [Math.round(x), Math.round(y)]),
         enemies: st.enemies.map((e) => [Math.round(e.x), Math.round(e.y), e.kind]),
+        powerups: st.powerups.map((p) => [Math.round(p.x), Math.round(p.y), p.kind]),
+        weaponLevel: st.weaponLevel,
         score: st.score,
         hp: st.hp,
         wave: st.wave,
@@ -316,9 +398,9 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
           </strong>
         </div>
         <div className="hud-item">
-          <span className="hud-label">護盾 / 波次</span>
-          <strong className="hud-value" style={{ fontSize: '0.95rem' }}>
-            {'❤️'.repeat(Math.max(0, frame.hp)) || '💀'} W{frame.wave}
+          <span className="hud-label">護盾 / 火力</span>
+          <strong className="hud-value" style={{ fontSize: '0.92rem' }}>
+            {'❤️'.repeat(Math.max(0, frame.hp)) || '💀'} ⚡{frame.weaponLevel || 1}
           </strong>
         </div>
         <div className="hud-item">
@@ -346,7 +428,7 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
             👈👉 左右拖曳控制戰機（自動連發！）
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            擊落俯衝敵機雙倍得分 · 清空艦隊 +100 分
+            接 ⚡ 升級雙發／三發散射 · 接 💖 回護盾 · 俯衝敵機雙倍分
           </div>
         </div>
       ) : (

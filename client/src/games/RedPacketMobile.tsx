@@ -45,17 +45,22 @@ export const RedPacketMobile: React.FC<RedPacketMobileProps> = ({
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
-      // Spawn new items every ~320ms
-      if (now - lastSpawnRef.current > 320) {
+      // Spawn new items rapidly (~175ms -> faster red packet rain!)
+      if (now - lastSpawnRef.current > 175) {
         lastSpawnRef.current = now;
         const r = Math.random();
-        const kind: FallingItem['kind'] = r < 0.14 ? 'gold' : r < 0.32 ? 'bomb' : 'packet';
+        const kind: FallingItem['kind'] = r < 0.16 ? 'gold' : r < 0.35 ? 'bomb' : 'packet';
         itemsRef.current.push({
           id: nextIdRef.current++,
           kind,
           x: 10 + Math.random() * 80,
           y: -8,
-          speed: kind === 'gold' ? 46 + Math.random() * 18 : 30 + Math.random() * 20,
+          speed:
+            kind === 'gold'
+              ? 78 + Math.random() * 32
+              : kind === 'bomb'
+                ? 58 + Math.random() * 28
+                : 54 + Math.random() * 28,
           size: kind === 'gold' ? 54 : 58,
         });
       }

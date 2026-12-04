@@ -314,9 +314,12 @@ export const HostPage: React.FC = () => {
                       >
                         <option value={30}>30 秒</option>
                         <option value={45}>45 秒</option>
-                        <option value={60}>60 秒</option>
-                        <option value={90}>90 秒</option>
-                        <option value={120}>120 秒</option>
+                        <option value={60}>1 分鐘 (60s)</option>
+                        <option value={90}>1.5 分鐘 (90s)</option>
+                        <option value={120}>2 分鐘 (120s)</option>
+                        <option value={180}>3 分鐘 (180s)</option>
+                        <option value={240}>4 分鐘 (240s)</option>
+                        <option value={300}>5 分鐘 (300s)</option>
                       </select>
                     )}
                     <button
@@ -498,8 +501,8 @@ export const HostPage: React.FC = () => {
             </div>
           )}
 
-          {/* 2. Race Track View (Red Packet Rain & Shake Race) */}
-          {(snapshot.gameType === 'redpacket' || snapshot.gameType === 'shake') && (
+          {/* 2. Race Track View (Red Packet Rain) */}
+          {snapshot.gameType === 'redpacket' && (
             <HostRaceView gameType={snapshot.gameType} leaderboard={snapshot.leaderboard} />
           )}
 

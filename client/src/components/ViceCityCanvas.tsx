@@ -118,21 +118,25 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
       ctx.restore();
     }
 
-    // Draw obstacles (police cruiser / roadblock)
+    // Draw obstacles (police cruiser / glowing bomb)
     for (const [ox, oy, kind] of frame.obstacles) {
       const x = px(ox);
       const y = px(oy);
       if (kind === 1) {
-        // Roadblock barrier
-        const bw = s * 0.14;
-        const bh = s * 0.05;
-        ctx.fillStyle = '#f97316';
+        // Pulsing Highway Bomb
+        const pulse = 1 + Math.sin(Date.now() / 85) * 0.12;
+        ctx.save();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
         ctx.beginPath();
-        ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 4);
+        ctx.arc(x, y, s * 0.062 * pulse, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x - bw * 0.35, y - bh * 0.3, bw * 0.2, bh * 0.6);
-        ctx.fillRect(x + bw * 0.15, y - bh * 0.3, bw * 0.2, bh * 0.6);
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 16;
+        ctx.font = `${Math.max(20, Math.floor(s * 0.088 * pulse))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('💣', x, y);
+        ctx.restore();
       } else {
         // Police Cruiser with flashing red/blue lightbar
         const cw = s * 0.085;

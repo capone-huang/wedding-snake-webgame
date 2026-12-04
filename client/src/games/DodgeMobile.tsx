@@ -97,36 +97,41 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
           st.score += 5;
         }
 
-        // Spawn hazards faster as time goes on
-        const spawnInterval = Math.max(0.24, 0.72 - st.elapsed * 0.01);
+        // Spawn hazards faster & in bursts as time goes on (harder!)
+        const spawnInterval = Math.max(0.13, 0.46 - st.elapsed * 0.0085);
         if (st.elapsed - st.lastSpawn >= spawnInterval) {
           st.lastSpawn = st.elapsed;
-          const edge = Math.floor(Math.random() * 4);
-          let x = 0;
-          let y = 0;
-          if (edge === 0) {
-            x = Math.random() * 100;
-            y = -4;
-          } else if (edge === 1) {
-            x = 104;
-            y = Math.random() * 100;
-          } else if (edge === 2) {
-            x = Math.random() * 100;
-            y = 104;
-          } else {
-            x = -4;
-            y = Math.random() * 100;
+          const burstCount = st.elapsed > 35 ? 3 : st.elapsed > 14 ? 2 : 1;
+          for (let b = 0; b < burstCount; b++) {
+            const edge = Math.floor(Math.random() * 4);
+            let x = 0;
+            let y = 0;
+            if (edge === 0) {
+              x = Math.random() * 100;
+              y = -4;
+            } else if (edge === 1) {
+              x = 104;
+              y = Math.random() * 100;
+            } else if (edge === 2) {
+              x = Math.random() * 100;
+              y = 104;
+            } else {
+              x = -4;
+              y = Math.random() * 100;
+            }
+            const isSniper = Math.random() < 0.25;
+            const angle =
+              Math.atan2(st.py - y, st.px - x) + (isSniper ? 0 : (Math.random() - 0.5) * 0.4);
+            const baseSpd = 32 + Math.min(40, st.elapsed * 1.15) + Math.random() * 12;
+            const spd = isSniper ? baseSpd * 1.28 : baseSpd;
+            st.hazards.push({
+              x,
+              y,
+              vx: Math.cos(angle) * spd,
+              vy: Math.sin(angle) * spd,
+              r: isSniper ? 2.5 : 2.6 + Math.random() * 1.8,
+            });
           }
-          // Aim roughly toward player with slight spread
-          const angle = Math.atan2(st.py - y, st.px - x) + (Math.random() - 0.5) * 0.45;
-          const spd = 22 + Math.min(28, st.elapsed * 0.65) + Math.random() * 10;
-          st.hazards.push({
-            x,
-            y,
-            vx: Math.cos(angle) * spd,
-            vy: Math.sin(angle) * spd,
-            r: 2.3 + Math.random() * 1.4,
-          });
         }
 
         // Move hazards & check collision
