@@ -278,7 +278,7 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
             👆 手指在螢幕任意處拖曳閃避
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            🟡 能量球 +20 分 · 🔴 撞到紅球即 Game Over
+            🟡 天璣算力核心 +20 · 🔴 撞到 P0 Bug 即 Game Over
           </div>
         </div>
       ) : (

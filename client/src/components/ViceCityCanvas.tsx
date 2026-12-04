@@ -212,18 +212,28 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
     ctx.textBaseline = 'top';
     ctx.fillText(starText, s - 12, 8);
 
+    // Subtle Dimensity Auto road paint
+    ctx.fillStyle = 'rgba(243, 152, 0, 0.14)';
+    ctx.font = `900 ${Math.max(11, Math.floor(s * 0.048))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DIMENSITY AUTO', s / 2, s * 0.5);
+
     // Classic BUSTED / WASTED overlay
     if (!frame.alive) {
       ctx.fillStyle = 'rgba(10, 10, 20, 0.78)';
       ctx.fillRect(0, 0, s, s);
-      ctx.fillStyle = '#f472b6';
-      ctx.font = `900 ${Math.max(24, Math.floor(s * 0.11))}px system-ui, sans-serif`;
+      ctx.fillStyle = '#f39800';
+      ctx.font = `900 ${Math.max(22, Math.floor(s * 0.095))}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('BUSTED!', s / 2, s * 0.46);
+      ctx.fillText('BUSTED!', s / 2, s * 0.42);
+      ctx.fillStyle = '#fda4af';
+      ctx.font = `800 ${Math.max(13, Math.floor(s * 0.048))}px system-ui, sans-serif`;
+      ctx.fillText('被抓回去加班啦！', s / 2, s * 0.53);
       ctx.fillStyle = '#fbbf24';
       ctx.font = `800 ${Math.max(14, Math.floor(s * 0.052))}px system-ui, sans-serif`;
-      ctx.fillText(`$${frame.score}`, s / 2, s * 0.58);
+      ctx.fillText(`年終獎金 $${frame.score}`, s / 2, s * 0.64);
     }
   }, [frame, color, measuredSize, placeholderText]);
 

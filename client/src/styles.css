@@ -8,8 +8,10 @@
   --gold: #fbbf24;
   --silver: #cbd5e1;
   --bronze: #f97316;
-  --accent: #6366f1;
-  --accent-2: #ec4899;
+  --mtk-orange: #f39800;
+  --mtk-amber: #ff6b00;
+  --accent: #f39800;
+  --accent-2: #ff4d4f;
   --success: #22c55e;
   --danger: #ef4444;
 }
@@ -24,7 +26,7 @@ body,
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(circle at top right, #1e1b4b, var(--bg-1) 60%);
+  background: radial-gradient(circle at top right, rgba(243, 152, 0, 0.22), #151226 45%, var(--bg-1) 80%);
   color: var(--text);
   font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
 }
@@ -153,8 +155,8 @@ button {
 .brand-title {
   margin: 0;
   font-size: 1.5rem;
-  font-weight: 800;
-  background: linear-gradient(90deg, #fbbf24, #f472b6, #818cf8);
+  font-weight: 900;
+  background: linear-gradient(90deg, #ff9900, #fbbf24, #ff6b00);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }

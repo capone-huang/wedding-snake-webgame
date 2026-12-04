@@ -15,7 +15,7 @@ export const HostRaceView: React.FC<HostRaceViewProps> = ({ leaderboard }) => {
   return (
     <div className="race-stage">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ margin: 0, fontSize: '1.5rem' }}>🧧 即時紅包搶分榜 Top 10</h2>
+        <h2 style={{ margin: 0, fontSize: '1.5rem' }}>🧧 發哥年終分紅搶分榜 Top 10</h2>
         <span style={{ color: 'var(--muted)', fontWeight: 700 }}>
           領先分數：{top10[0]?.score || 0}
           {unit}

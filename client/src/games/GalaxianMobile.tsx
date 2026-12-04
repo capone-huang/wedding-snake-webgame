@@ -428,7 +428,7 @@ export const GalaxianMobile: React.FC<GalaxianMobileProps> = ({
             👈👉 左右拖曳控制戰機（自動連發！）
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            接 ⚡ 升級雙發／三發散射 · 接 💖 回護盾 · 俯衝敵機雙倍分
+            天璣戰機 · 接 ⚡ 升級 AI NPU 散射砲 · 接 💖 補護盾 · 掃蕩 Bug 艦隊
           </div>
         </div>
       ) : (

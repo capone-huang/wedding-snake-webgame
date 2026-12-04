@@ -87,18 +87,18 @@ export const RedPacketMobile: React.FC<RedPacketMobileProps> = ({
     setItems([...itemsRef.current]);
 
     let delta = 10;
-    let text = '+10';
+    let text = '+10 分紅';
     let color = '#fbbf24';
 
     if (item.kind === 'gold') {
       delta = 50;
-      text = '+50 🪙';
+      text = '+50 大獎🪙';
       color = '#fde047';
       soundFX.bonus();
       navigator.vibrate?.([15, 25, 15]);
     } else if (item.kind === 'bomb') {
       delta = -30;
-      text = '-30 💥';
+      text = '-30 P0 Bug!';
       color = '#f87171';
       soundFX.crash();
       navigator.vibrate?.(70);

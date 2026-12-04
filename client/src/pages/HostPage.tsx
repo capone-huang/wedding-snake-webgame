@@ -187,9 +187,16 @@ export const HostPage: React.FC = () => {
       {/* Header Bar */}
       <header className="host-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-          <h1 className="brand-title">
-            {currentMeta.emoji} 婚禮／尾牙 500人派對大廳 · {currentMeta.name}
-          </h1>
+          <div>
+            <h1 className="brand-title">
+              🔥 MediaTek 聯發科尾牙大派對 · {currentMeta.emoji} {currentMeta.name}
+            </h1>
+            {snapshot.phase === 'LOBBY' && (
+              <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginTop: 2 }}>
+                Everyday Genius · 天璣全開 · 500 人掃碼同步開戰
+              </div>
+            )}
+          </div>
           {snapshot.phase === 'PLAYING' && (
             <div className="controls-row">
               <button

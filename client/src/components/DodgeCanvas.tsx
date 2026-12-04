@@ -119,14 +119,21 @@ export const DodgeCanvas: React.FC<DodgeCanvasProps> = ({
     ctx.fill();
     ctx.restore();
 
+    // Subtle MTK watermark
+    ctx.fillStyle = 'rgba(243, 152, 0, 0.08)';
+    ctx.font = `900 ${Math.max(13, Math.floor(s * 0.065))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MTK BUG DODGE', s / 2, s / 2);
+
     if (!frame.alive) {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
       ctx.fillRect(0, 0, s, s);
       ctx.fillStyle = '#fca5a5';
-      ctx.font = `900 ${Math.max(20, Math.floor(s * 0.08))}px system-ui, sans-serif`;
+      ctx.font = `900 ${Math.max(18, Math.floor(s * 0.072))}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('💀 GAME OVER', s / 2, s / 2);
+      ctx.fillText('💀 被 P0 BUG 抓到了!', s / 2, s / 2);
     }
   }, [frame, color, measuredSize, placeholderText]);
 

@@ -172,7 +172,7 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
     ctx.font = `700 ${Math.max(11, Math.floor(s * 0.04))}px system-ui, sans-serif`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    const wLabel = (frame.weaponLevel || 1) >= 3 ? '⚡MAX' : `⚡LV${frame.weaponLevel || 1}`;
+    const wLabel = (frame.weaponLevel || 1) >= 3 ? 'NPU MAX' : `NPU LV${frame.weaponLevel || 1}`;
     ctx.fillText(`W${frame.wave} ${wLabel}`, 10, 8);
     ctx.textAlign = 'right';
     ctx.fillText('❤️'.repeat(Math.max(0, frame.hp)), s - 10, 8);

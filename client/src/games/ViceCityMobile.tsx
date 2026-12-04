@@ -286,10 +286,12 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
       {frame.alive ? (
         <div className="swipe-pad">
           <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'rgba(255,255,255,0.7)' }}>
-            {frame.nitroActive ? '⚡ NITRO 氮氣無敵衝撞中！' : '👈👉 左右拖曳穿梭車道逃避警車'}
+            {frame.nitroActive
+              ? '⚡ 天璣 5G 氮氣無敵衝撞中！'
+              : '👈👉 駕駛 Dimensity Auto 衝出竹科光復路！'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            💵 +50 · 💎 +150 · ⚡ 氮氣無敵 · 💣 炸彈與警車一碰即 BUSTED
+            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 💣 避開警車與加班炸彈
           </div>
         </div>
       ) : (

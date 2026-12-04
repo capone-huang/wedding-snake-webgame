@@ -127,19 +127,24 @@ export const LiveBoardCanvas: React.FC<LiveBoardCanvasProps> = ({
       return;
     }
 
-    // Draw normal food (glowing apple/ruby orb)
+    // Subtle MediaTek Dimensity watermark
+    ctx.fillStyle = 'rgba(243, 152, 0, 0.08)';
+    ctx.font = `900 ${Math.max(14, Math.floor(renderSize * 0.075))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('DIMENSITY', renderSize / 2, renderSize / 2);
+
+    // Draw normal food (glowing MediaTek Orange chip core)
     const [fx, fy] = frame.food;
     ctx.save();
-    ctx.fillStyle = '#f43f5e';
-    ctx.shadowColor = '#f43f5e';
-    ctx.shadowBlur = Math.max(10, cell * 0.6);
+    ctx.fillStyle = '#f39800';
+    ctx.shadowColor = '#f39800';
+    ctx.shadowBlur = Math.max(12, cell * 0.7);
     ctx.beginPath();
-    ctx.arc(fx * cell + cell / 2, fy * cell + cell / 2, cell * 0.4, 0, Math.PI * 2);
+    ctx.roundRect(fx * cell + cell * 0.14, fy * cell + cell * 0.14, cell * 0.72, cell * 0.72, 4);
     ctx.fill();
-    ctx.fillStyle = '#fecdd3';
-    ctx.beginPath();
-    ctx.arc(fx * cell + cell * 0.38, fy * cell + cell * 0.38, cell * 0.13, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(fx * cell + cell * 0.34, fy * cell + cell * 0.34, cell * 0.32, cell * 0.32);
     ctx.restore();
 
     // Draw temporary bonus gold item (+50 pts)

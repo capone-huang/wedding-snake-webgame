@@ -388,7 +388,12 @@ export const PlayPage: React.FC = () => {
       {/* JOIN FORM */}
       {!joined && (
         <form className="mobile-card" onSubmit={handleJoin}>
-          <h2 style={{ margin: 0, textAlign: 'center' }}>加入派對遊戲大廳</h2>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontSize: '0.78rem', fontWeight: 800, color: '#f39800', letterSpacing: '0.08em' }}>
+              MEDIATEK YEAR-END PARTY
+            </div>
+            <h2 style={{ margin: '4px 0 0 0' }}>加入聯發科尾牙派對大廳</h2>
+          </div>
 
           <div className="url-input-row">
             <label htmlFor="room-input">房間代碼</label>
@@ -404,11 +409,11 @@ export const PlayPage: React.FC = () => {
           </div>
 
           <div className="url-input-row">
-            <label htmlFor="name-input">你的暱稱（會顯示在大螢幕排行榜）</label>
+            <label htmlFor="name-input">你的暱稱 / 部門（會顯示在大螢幕排行榜）</label>
             <input
               id="name-input"
               className="text-input"
-              placeholder="輸入暱稱，例如：新郎好友阿明"
+              placeholder="例如：天璣阿明、WCT 小美"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={16}
@@ -539,7 +544,7 @@ export const PlayPage: React.FC = () => {
                 👆 在畫面任意處滑動控制方向
               </div>
               <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                🍎 紅果 +10 · 🔶 金元寶 +50 · ⚠️ 撞牆或撞自己即 Game Over
+                🟠 聯發橘晶片 +10 · 🔶 天璣 9400 +50 · ⚠️ 撞牆即 Game Over
               </div>
             </div>
           ) : (
