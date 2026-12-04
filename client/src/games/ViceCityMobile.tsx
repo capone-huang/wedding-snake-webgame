@@ -163,8 +163,8 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
             const steer = Math.sign(st.carX - ox) * (st.stars >= 5 ? 11 : 6.5) * dt;
             nx = Math.max(17, Math.min(83, ox + steer));
           }
-          const hitW = kind === 1 ? 8.2 : 7.2;
-          const hitH = kind === 1 ? 8.2 : 10.2;
+          const hitW = kind === 1 ? 6.2 : 7.2;
+          const hitH = kind === 1 ? 9.2 : 10.2;
 
           // Dimensity Auto ADAS Auto-Swerve! Detects imminent collision ahead & swerves to safe lane!
           if (
@@ -329,7 +329,7 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
               : '👈👉 駕駛 Dimensity Auto 衝出竹科光復路！'}
           </div>
           <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 🕳️ 避開警車與馬路坑洞
+            💵 年終獎金 +50 · 💎 天璣晶片 +150 · 🛵 避開警車與下班機車陣
           </div>
         </div>
       ) : (

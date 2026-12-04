@@ -118,39 +118,45 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
       ctx.restore();
     }
 
-    // Draw obstacles (police cruiser / asphalt road pothole)
+    // Draw obstacles (police cruiser / Hsinchu rush-hour scooter 機車)
     for (const [ox, oy, kind] of frame.obstacles) {
       const x = px(ox);
       const y = px(oy);
       if (kind === 1) {
-        // Cracked Asphalt Road Pothole (坑洞)
-        const rx = s * 0.068;
-        const ry = s * 0.048;
+        // Top-down Commuter Scooter (竹科下班機車)
+        const sw = s * 0.048;
+        const sh = s * 0.105;
         ctx.save();
-        // Outer cracked asphalt rim
-        ctx.fillStyle = '#334155';
-        ctx.beginPath();
-        ctx.ellipse(x, y, rx * 1.15, ry * 1.18, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Deep dark pothole center
-        ctx.fillStyle = '#020617';
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // Asphalt crack lines radiating out
-        ctx.strokeStyle = '#94a3b8';
+        // Scooter body
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#e2e8f0';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.moveTo(x - rx * 0.9, y);
-        ctx.lineTo(x - rx * 1.35, y - ry * 0.4);
-        ctx.moveTo(x + rx * 0.85, y + ry * 0.2);
-        ctx.lineTo(x + rx * 1.3, y + ry * 0.6);
-        ctx.moveTo(x, y - ry * 0.95);
-        ctx.lineTo(x + rx * 0.3, y - ry * 1.35);
+        ctx.roundRect(x - sw / 2, y - sh / 2, sw, sh, 6);
+        ctx.fill();
         ctx.stroke();
+        // Handlebars
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(x - sw * 0.9, y - sh * 0.22);
+        ctx.lineTo(x + sw * 0.9, y - sh * 0.22);
+        ctx.stroke();
+        // Rider helmet
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(x, y + sh * 0.05, sw * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        // Headlight (front) & red taillight (back)
+        ctx.fillStyle = '#fef08a';
+        ctx.shadowColor = '#fef08a';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(x, y - sh * 0.48, sw * 0.26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.fillRect(x - sw * 0.3, y + sh * 0.44, sw * 0.6, sh * 0.1);
         ctx.restore();
       } else {
         // Police Cruiser with flashing red/blue lightbar
