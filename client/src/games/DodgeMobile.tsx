@@ -42,7 +42,6 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
     lastSpawn: 0,
     orbsCollected: 0,
     slowMoUntil: 0,
-    shield: false,
   });
 
   const [frame, setFrame] = useState<DodgeLiveFrame>(() => ({
@@ -149,14 +148,6 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
 
           const dist = Math.hypot(h.x - st.px, h.y - st.py);
           if (dist < h.r + 2.8) {
-            if (st.shield) {
-              // HyperEngine Shield absorbs the P0 Bug & awards +30!
-              st.shield = false;
-              st.score += 30;
-              soundFX.bonus();
-              navigator.vibrate?.([20, 20, 20]);
-              continue;
-            }
             st.alive = false;
             soundFX.crash();
             navigator.vibrate?.(90);
@@ -165,7 +156,7 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
         }
         st.hazards = nextHazards;
 
-        // Collect energy orbs (every 3 orbs triggers MiraVision 144Hz Slow-Mo + HyperEngine Shield!)
+        // Collect energy orbs (every 3 orbs triggers 2s MiraVision 144Hz Slow-Mo!)
         for (let i = st.orbs.length - 1; i >= 0; i--) {
           const [ox, oy] = st.orbs[i];
           if (Math.hypot(ox - st.px, oy - st.py) < 5.5) {
@@ -173,7 +164,6 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
             st.orbsCollected += 1;
             if (st.orbsCollected % 3 === 0) {
               st.slowMoUntil = Date.now() + 2000;
-              st.shield = true;
               soundFX.bonus();
               navigator.vibrate?.([15, 25, 15]);
             } else {
@@ -204,7 +194,6 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
         ]),
         orbs: st.orbs.map(([ox, oy]) => [Math.round(ox), Math.round(oy)]),
         slowMo: Date.now() < st.slowMoUntil,
-        shield: st.shield,
         score: st.score,
         alive: st.alive,
         ts: Date.now(),
@@ -232,7 +221,6 @@ export const DodgeMobile: React.FC<DodgeMobileProps> = ({
         ]),
         orbs: st.orbs.map(([ox, oy]) => [Math.round(ox), Math.round(oy)]),
         slowMo: Date.now() < st.slowMoUntil,
-        shield: st.shield,
         score: st.score,
         alive: st.alive,
       });

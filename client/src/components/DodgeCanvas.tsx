@@ -112,16 +112,6 @@ export const DodgeCanvas: React.FC<DodgeCanvasProps> = ({
     // Player neon ship/orb
     const [ux, uy] = frame.player;
     ctx.save();
-    if (frame.shield) {
-      // HyperEngine 1-Hit Orange Energy Shield
-      ctx.strokeStyle = '#f39800';
-      ctx.shadowColor = '#f39800';
-      ctx.shadowBlur = 16;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(px(ux), px(uy), Math.max(11, s * 0.056), 0, Math.PI * 2);
-      ctx.stroke();
-    }
     ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 18;
