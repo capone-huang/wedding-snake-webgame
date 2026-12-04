@@ -7,11 +7,14 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import type {
+  GameType,
   HostCreateRoomAck,
   LiveBoardFrame,
   PlayerJoinAck,
   PlayerJoinPayload,
   PlayerScoreUpdate,
+  QuizAnswerAck,
+  QuizAnswerPayload,
   ServerInfoResponse,
 } from '../../shared/types.js';
 
@@ -40,10 +43,9 @@ const io = new Server(server, {
     origin: '*',
     methods: ['GET', 'POST'],
   },
-  // Optimized for 500+ concurrent mobile connections
   pingInterval: 15000,
   pingTimeout: 20000,
-  maxHttpBufferSize: 1e5, // 100KB max message size
+  maxHttpBufferSize: 1e5,
   transports: ['websocket', 'polling'],
 });
 
@@ -66,7 +68,6 @@ app.get('/api/server-info', (_req, res) => {
   res.json(info);
 });
 
-// Serve built client in production if present
 const clientDistDir = path.resolve(process.cwd(), '../client/dist');
 if (fs.existsSync(clientDistDir)) {
   app.use(express.static(clientDistDir));
@@ -87,6 +88,12 @@ io.on('connection', (socket) => {
       }
     },
   );
+
+  socket.on('host:select_game', (payload?: { gameType?: GameType }) => {
+    const room = roomManager.getRoomByHost(socket.id);
+    if (!room || !payload?.gameType) return;
+    roomManager.selectGame(room, payload.gameType);
+  });
 
   socket.on('host:start_game', (payload?: { durationSec?: number }) => {
     const room = roomManager.getRoomByHost(socket.id);
@@ -134,8 +141,10 @@ io.on('connection', (socket) => {
         ok: true,
         playerId: result.player.id,
         roomId: result.room.roomId,
+        gameType: result.room.gameType,
         phase: result.room.phase,
         remainingSec: result.room.remainingSec,
+        quizState: roomManager.getPublicQuizState(result.room),
       });
     }
   });
@@ -143,6 +152,18 @@ io.on('connection', (socket) => {
   socket.on('player:score', (payload: PlayerScoreUpdate) => {
     roomManager.updatePlayerScore(socket.id, payload.score, payload.alive);
   });
+
+  socket.on(
+    'player:quiz_answer',
+    (payload: QuizAnswerPayload, ack?: (res: QuizAnswerAck) => void) => {
+      const res = roomManager.submitQuizAnswer(
+        socket.id,
+        payload.questionIndex,
+        payload.choiceIndex,
+      );
+      if (ack) ack(res);
+    },
+  );
 
   socket.on('player:frame', (frame: Omit<LiveBoardFrame, 'playerId' | 'ts'>) => {
     roomManager.forwardLiveFrame(socket.id, frame);

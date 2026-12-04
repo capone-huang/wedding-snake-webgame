@@ -3,12 +3,22 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { Socket } from 'socket.io-client';
 import { createGameSocket } from '../socket';
 import { LiveBoardCanvas } from '../components/LiveBoardCanvas';
+import { DodgeCanvas } from '../components/DodgeCanvas';
+import { GalaxianCanvas } from '../components/GalaxianCanvas';
+import { HostRaceView } from '../components/HostRaceView';
+import { QuizHostView } from '../components/QuizHostView';
 import { soundFX } from '../game/sound';
-import type {
-  HostCreateRoomAck,
-  LiveBoardFrame,
-  RoomStateSnapshot,
-  ServerInfoResponse,
+import {
+  GAME_CATALOG,
+  getGameMeta,
+  type DodgeLiveFrame,
+  type GalaxianLiveFrame,
+  type GameType,
+  type HostCreateRoomAck,
+  type LiveBoardFrame,
+  type RoomStateSnapshot,
+  type ServerInfoResponse,
+  type SnakeLiveFrame,
 } from '../../../shared/types';
 
 const MEDALS = ['🥇 第 1 名', '🥈 第 2 名', '🥉 第 3 名'];
@@ -64,9 +74,7 @@ export const HostPage: React.FC = () => {
           setBaseUrl(info.suggestedBaseUrl);
         }
       })
-      .catch(() => {
-        // Fallback to window.location.origin
-      });
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -79,6 +87,7 @@ export const HostPage: React.FC = () => {
         if (res.ok && res.snapshot && res.roomId) {
           sessionStorage.setItem('host_room_id', res.roomId);
           setSnapshot(res.snapshot);
+          setDurationSec(res.snapshot.durationSec);
         }
       });
     };
@@ -118,6 +127,15 @@ export const HostPage: React.FC = () => {
     if (!snapshot) return [];
     return snapshot.leaderboard.slice(0, 3);
   }, [snapshot]);
+
+  const currentMeta = snapshot ? getGameMeta(snapshot.gameType) : GAME_CATALOG[0];
+
+  const handleSelectGame = (gameType: GameType) => {
+    const meta = getGameMeta(gameType);
+    setDurationSec(meta.defaultDurationSec);
+    setLiveFrames({});
+    socketRef.current?.emit('host:select_game', { gameType });
+  };
 
   const handleStart = () => {
     setLiveFrames({});
@@ -166,15 +184,25 @@ export const HostPage: React.FC = () => {
     <div className={`host-page ${snapshot.phase === 'PLAYING' ? 'host-page-playing' : ''}`}>
       {/* Header Bar */}
       <header className="host-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <h1 className="brand-title">🐍 婚禮／尾牙 500人貪食蛇大賽</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+          <h1 className="brand-title">
+            {currentMeta.emoji} 婚禮／尾牙 500人派對大廳 · {currentMeta.name}
+          </h1>
           {snapshot.phase === 'PLAYING' && (
             <div className="controls-row">
-              <button className="btn btn-danger" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={handleEnd}>
+              <button
+                className="btn btn-danger"
+                style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                onClick={handleEnd}
+              >
                 ⏹ 提前結算
               </button>
-              <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.85rem' }} onClick={handleReset}>
-                🔄 回大廳
+              <button
+                className="btn btn-secondary"
+                style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                onClick={handleReset}
+              >
+                🔄 回大廳換遊戲
               </button>
             </div>
           )}
@@ -191,7 +219,7 @@ export const HostPage: React.FC = () => {
               {snapshot.playerCount} / {snapshot.maxPlayers}
             </strong>
           </div>
-          {snapshot.phase === 'PLAYING' && (
+          {snapshot.phase === 'PLAYING' && snapshot.gameType !== 'quiz' && (
             <div className="stat-pill">
               <span>剩餘時間</span>
               <strong>{snapshot.remainingSec}s</strong>
@@ -210,7 +238,7 @@ export const HostPage: React.FC = () => {
               className="color-dot"
               style={{ background: connected ? 'var(--success)' : 'var(--danger)' }}
             />
-            <span>{connected ? '伺服器已連線' : '重新連線中'}</span>
+            <span>{connected ? '已連線' : '重連中'}</span>
           </div>
         </div>
       </header>
@@ -218,30 +246,31 @@ export const HostPage: React.FC = () => {
       {/* Countdown Overlay */}
       {snapshot.phase === 'COUNTDOWN' && (
         <div className="countdown-overlay">
-          <div style={{ fontSize: '1.6rem', color: 'var(--muted)', marginBottom: 12 }}>
+          <div style={{ fontSize: '1.8rem', fontWeight: 800, marginBottom: 8 }}>
+            {currentMeta.emoji} {currentMeta.name}
+          </div>
+          <div style={{ fontSize: '1.2rem', color: 'var(--muted)', marginBottom: 14 }}>
             全員準備！遊戲即將開始
           </div>
           <div className="countdown-num">{snapshot.countdownSec}</div>
         </div>
       )}
 
-      {/* LOBBY PHASE */}
+      {/* LOBBY PHASE — Multi-Game Selector + QR Code + Joiner Wall */}
       {snapshot.phase === 'LOBBY' && (
         <div className="lobby-grid">
           <section className="panel qr-card">
-            <h2 style={{ margin: 0 }}>📱 手機掃碼立即加入</h2>
+            <h2 style={{ margin: 0 }}>📱 手機掃碼一次暢玩全部遊戲</h2>
             <div className="qr-box">
-              <QRCodeSVG value={joinUrl} size={250} level="M" />
+              <QRCodeSVG value={joinUrl} size={230} level="M" />
             </div>
             <div className="room-code-big">{snapshot.roomId}</div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--muted)', wordBreak: 'break-all' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--muted)', wordBreak: 'break-all' }}>
               {joinUrl}
             </div>
 
             <div className="url-input-row">
-              <label htmlFor="base-url">
-                QR Code 網域（同 Wi-Fi 自動帶入區網 IP，若用 ngrok 可直接修改）
-              </label>
+              <label htmlFor="base-url">QR Code 網域</label>
               <input
                 id="base-url"
                 className="text-input"
@@ -250,135 +279,236 @@ export const HostPage: React.FC = () => {
               />
             </div>
 
-            <button className="btn btn-secondary" style={{ width: '100%' }} onClick={handleOpenTestClient}>
+            <button
+              className="btn btn-secondary"
+              style={{ width: '100%' }}
+              onClick={handleOpenTestClient}
+            >
               🧪 在本機開新視窗模擬手機玩家
             </button>
           </section>
 
-          <section className="panel" style={{ justifyContent: 'space-between' }}>
+          <section className="panel" style={{ justifyContent: 'space-between', gap: 18 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                <h2 style={{ margin: 0 }}>🎉 進場大廳（最新加入玩家）</h2>
-                <div className="controls-row">
-                  <select
-                    className="select-input"
-                    value={durationSec}
-                    onChange={(e) => setDurationSec(Number(e.target.value))}
-                  >
-                    <option value={30}>30 秒（快速測試）</option>
-                    <option value={60}>60 秒（標準）</option>
-                    <option value={90}>90 秒</option>
-                    <option value={120}>120 秒</option>
-                  </select>
-                  <button
-                    className="btn btn-primary"
-                    onClick={handleStart}
-                    disabled={snapshot.playerCount === 0}
-                  >
-                    🚀 開始遊戲（{snapshot.playerCount} 人）
-                  </button>
-                  <button
-                    className="btn btn-secondary"
-                    onClick={handleClearPlayers}
-                    disabled={snapshot.playerCount === 0}
-                    title="保留目前房號，清空所有玩家"
-                  >
-                    🧹 清空玩家
-                  </button>
-                  <button
-                    className="btn btn-danger"
-                    onClick={handleNewRoom}
-                    title="建立全新房號與 QR Code"
-                  >
-                    🆕 開新房間
-                  </button>
+              {/* Game Selector Grid */}
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    marginBottom: 12,
+                  }}
+                >
+                  <h2 style={{ margin: 0 }}>🎮 選擇本局遊戲（共 6 款）</h2>
+                  <div className="controls-row">
+                    {snapshot.gameType !== 'quiz' && (
+                      <select
+                        className="select-input"
+                        value={durationSec}
+                        onChange={(e) => setDurationSec(Number(e.target.value))}
+                      >
+                        <option value={30}>30 秒</option>
+                        <option value={45}>45 秒</option>
+                        <option value={60}>60 秒</option>
+                        <option value={90}>90 秒</option>
+                        <option value={120}>120 秒</option>
+                      </select>
+                    )}
+                    <button
+                      className="btn btn-primary"
+                      onClick={handleStart}
+                      disabled={snapshot.playerCount === 0}
+                    >
+                      🚀 開始「{currentMeta.name}」（{snapshot.playerCount} 人）
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={handleClearPlayers}
+                      disabled={snapshot.playerCount === 0}
+                      title="保留目前房號，清空所有玩家"
+                    >
+                      🧹 清空玩家
+                    </button>
+                    <button
+                      className="btn btn-danger"
+                      onClick={handleNewRoom}
+                      title="建立全新房號與 QR Code"
+                    >
+                      🆕 開新房間
+                    </button>
+                  </div>
+                </div>
+
+                <div className="game-selector-grid">
+                  {GAME_CATALOG.map((g) => {
+                    const active = snapshot.gameType === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        className={`game-select-card ${active ? 'active' : ''}`}
+                        onClick={() => handleSelectGame(g.id)}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                          <span style={{ fontSize: '1.5rem' }}>{g.emoji}</span>
+                          {g.supportsTop3Live && (
+                            <span className="live-tag-mini">Top3 實況</span>
+                          )}
+                        </div>
+                        <strong style={{ fontSize: '1rem' }}>{g.name}</strong>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)', lineHeight: 1.35 }}>
+                          {g.shortDesc}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {snapshot.recentJoiners.length === 0 ? (
-                <div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--muted)' }}>
-                  尚未有玩家加入，請賓客用手機掃描左側 QR Code，或點擊「模擬手機玩家」測試連線！
-                </div>
-              ) : (
-                <div className="joiner-chips">
-                  {snapshot.recentJoiners.map((p) => (
-                    <div key={p.id} className="joiner-chip">
-                      <span className="color-dot" style={{ background: p.color }} />
-                      <span>{p.name}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div style={{ fontSize: '0.85rem', color: 'var(--muted)', borderTop: '1px solid var(--card-border)', paddingTop: 12 }}>
-              💡 500 人高併發架構：只有目前排名前三名的手機會自動開啟畫面串流（On-Demand Streaming），其餘玩家僅上傳輕量分數，確保現場 Wi-Fi 與伺服器流暢不卡頓。
+              {/* Recent Joiners */}
+              <div>
+                <h3 style={{ margin: '0 0 10px 0', fontSize: '1rem', color: 'var(--muted)' }}>
+                  🎉 已進場賓客（最新加入）
+                </h3>
+                {snapshot.recentJoiners.length === 0 ? (
+                  <div style={{ padding: '22px 0', textAlign: 'center', color: 'var(--muted)' }}>
+                    請賓客用手機掃描左側 QR Code，或點擊「模擬手機玩家」測試連線！
+                  </div>
+                ) : (
+                  <div className="joiner-chips">
+                    {snapshot.recentJoiners.map((p) => (
+                      <div key={p.id} className="joiner-chip">
+                        <span className="color-dot" style={{ background: p.color }} />
+                        <span>{p.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         </div>
       )}
 
-      {/* PLAYING PHASE — Full-Screen Maximized Top-3 Live Maps */}
+      {/* PLAYING PHASE — Dynamic Stage per Game Type */}
       {snapshot.phase === 'PLAYING' && (
         <div className="playing-stage">
-          <div className="top3-grid-full">
-            {[0, 1, 2].map((idx) => {
-              const player = top3Players[idx];
-              const frame = player ? liveFrames[player.id] : undefined;
-              return (
-                <div key={idx} className={`live-card-full rank-${idx + 1}`}>
-                  <div className="live-card-top">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                      <span style={{ fontWeight: 900, fontSize: '1.35rem', whiteSpace: 'nowrap' }}>
-                        {MEDALS[idx]}
-                      </span>
-                      <span
-                        className="color-dot"
-                        style={{
-                          width: 14,
-                          height: 14,
-                          flexShrink: 0,
-                          background: player?.color || '#475569',
-                        }}
+          {/* 1. Top-3 Live View Games (Snake, Neon Dodge, Galaxian) */}
+          {currentMeta.supportsTop3Live && (
+            <div className="top3-grid-full">
+              {[0, 1, 2].map((idx) => {
+                const player = top3Players[idx];
+                const frame = player ? liveFrames[player.id] : undefined;
+                const snakeFrame =
+                  snapshot.gameType === 'snake' && frame && (!frame.gameType || frame.gameType === 'snake')
+                    ? (frame as SnakeLiveFrame)
+                    : undefined;
+                const dodgeFrame =
+                  snapshot.gameType === 'dodge' && frame?.gameType === 'dodge'
+                    ? (frame as DodgeLiveFrame)
+                    : undefined;
+                const galaxianFrame =
+                  snapshot.gameType === 'galaxian' && frame?.gameType === 'galaxian'
+                    ? (frame as GalaxianLiveFrame)
+                    : undefined;
+
+                return (
+                  <div key={idx} className={`live-card-full rank-${idx + 1}`}>
+                    <div className="live-card-top">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                        <span style={{ fontWeight: 900, fontSize: '1.35rem', whiteSpace: 'nowrap' }}>
+                          {MEDALS[idx]}
+                        </span>
+                        <span
+                          className="color-dot"
+                          style={{
+                            width: 14,
+                            height: 14,
+                            flexShrink: 0,
+                            background: player?.color || '#475569',
+                          }}
+                        />
+                        <strong
+                          style={{
+                            fontSize: '1.25rem',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {player ? player.name : '虛位以待'}
+                        </strong>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                        {snakeFrame && (snakeFrame.combo || 1) > 1 && (
+                          <span className="combo-pill">🔥 x{snakeFrame.combo}</span>
+                        )}
+                        <strong style={{ color: 'var(--gold)', fontSize: '1.55rem' }}>
+                          {player ? `${player.score}` : '0'}
+                        </strong>
+                        {player && <span className="live-badge">LIVE</span>}
+                      </div>
+                    </div>
+
+                    {snapshot.gameType === 'snake' && (
+                      <LiveBoardCanvas
+                        frame={snakeFrame}
+                        color={player?.color || '#22c55e'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
                       />
-                      <strong
-                        style={{
-                          fontSize: '1.25rem',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {player ? player.name : '虛位以待'}
-                      </strong>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                      {frame && (frame.combo || 1) > 1 && (
-                        <span className="combo-pill">🔥 x{frame.combo}</span>
-                      )}
-                      <strong style={{ color: 'var(--gold)', fontSize: '1.55rem' }}>
-                        {player ? `${player.score}` : '0'}
-                      </strong>
-                      {player && <span className="live-badge">LIVE</span>}
-                    </div>
+                    )}
+                    {snapshot.gameType === 'dodge' && (
+                      <DodgeCanvas
+                        frame={dodgeFrame}
+                        color={player?.color || '#38bdf8'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
+                      />
+                    )}
+                    {snapshot.gameType === 'galaxian' && (
+                      <GalaxianCanvas
+                        frame={galaxianFrame}
+                        color={player?.color || '#38bdf8'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
+                      />
+                    )}
                   </div>
+                );
+              })}
+            </div>
+          )}
 
-                  <LiveBoardCanvas
-                    frame={frame}
-                    color={player?.color || '#22c55e'}
-                    responsive
-                    placeholderText={player ? '連線串流中...' : '尚無玩家'}
-                  />
-                </div>
-              );
-            })}
-          </div>
+          {/* 2. Race Track View (Red Packet Rain & Shake Race) */}
+          {(snapshot.gameType === 'redpacket' || snapshot.gameType === 'shake') && (
+            <HostRaceView gameType={snapshot.gameType} leaderboard={snapshot.leaderboard} />
+          )}
+
+          {/* 3. Trivia View (Quiz) */}
+          {snapshot.gameType === 'quiz' && (
+            <QuizHostView
+              quizState={snapshot.quizState}
+              leaderboard={snapshot.leaderboard}
+              playerCount={snapshot.playerCount}
+            />
+          )}
 
           {/* Slim Bottom Bar: Rank #4-#10 Ticker + Mini QR */}
           <div className="playing-bottom-bar">
             <div className="ticker-list">
-              <span style={{ fontWeight: 800, color: 'var(--muted)', whiteSpace: 'nowrap', fontSize: '0.9rem' }}>
+              <span
+                style={{
+                  fontWeight: 800,
+                  color: 'var(--muted)',
+                  whiteSpace: 'nowrap',
+                  fontSize: '0.9rem',
+                }}
+              >
                 🏆 追趕榜：
               </span>
               {snapshot.leaderboard.slice(3, 10).length === 0 ? (
@@ -414,7 +544,9 @@ export const HostPage: React.FC = () => {
       {/* FINISHED PHASE */}
       {snapshot.phase === 'FINISHED' && (
         <section className="panel" style={{ alignItems: 'center', textAlign: 'center', gap: 22 }}>
-          <h2 style={{ margin: 0, fontSize: '2.1rem', color: 'var(--gold)' }}>🏆 比賽結束！恭喜得獎者</h2>
+          <h2 style={{ margin: 0, fontSize: '2.1rem', color: 'var(--gold)' }}>
+            🏆 {currentMeta.emoji} {currentMeta.name} 結束！恭喜得獎者
+          </h2>
 
           {top3Players.length > 0 && (
             <div className="podium-grid">
@@ -454,7 +586,7 @@ export const HostPage: React.FC = () => {
 
           <div className="controls-row">
             <button className="btn btn-primary" onClick={handleReset}>
-              🔄 回到大廳，準備下一場
+              🔄 回到大廳（可切換下一款遊戲）
             </button>
           </div>
         </section>

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Direction, LiveBoardFrame } from '../../../shared/types';
+import type { Direction, SnakeLiveFrame } from '../../../shared/types';
 
 interface LiveBoardCanvasProps {
-  frame?: LiveBoardFrame;
+  frame?: SnakeLiveFrame;
   color?: string;
   /** Fixed pixel size, or omit when responsive=true to auto-fill container */
   size?: number;

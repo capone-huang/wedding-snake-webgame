@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import { createGameSocket } from '../socket';
@@ -12,7 +12,22 @@ import {
   type SnakeState,
 } from '../game/snakeEngine';
 import { soundFX } from '../game/sound';
-import type { Direction, GamePhase, LiveBoardFrame, PlayerJoinAck } from '../../../shared/types';
+import { RedPacketMobile } from '../games/RedPacketMobile';
+import { ShakeMobile } from '../games/ShakeMobile';
+import { QuizMobile } from '../games/QuizMobile';
+import { DodgeMobile } from '../games/DodgeMobile';
+import { GalaxianMobile } from '../games/GalaxianMobile';
+import {
+  getGameMeta,
+  type Direction,
+  type GamePhase,
+  type GameType,
+  type OutboundLiveFrame,
+  type PlayerJoinAck,
+  type QuizAnswerAck,
+  type QuizPublicState,
+  type SnakeLiveFrame,
+} from '../../../shared/types';
 
 const COLORS = [
   '#22c55e',
@@ -48,19 +63,23 @@ export const PlayPage: React.FC = () => {
   const [connected, setConnected] = useState(false);
   const [muted, setMuted] = useState(false);
 
+  const [gameType, setGameType] = useState<GameType>('snake');
   const [phase, setPhase] = useState<GamePhase>('LOBBY');
   const [countdownSec, setCountdownSec] = useState(0);
   const [remainingSec, setRemainingSec] = useState(60);
   const [isStreaming, setIsStreaming] = useState(false);
+  const [quizState, setQuizState] = useState<QuizPublicState | null>(null);
   const [finalRank, setFinalRank] = useState<{
     rank: number;
     totalPlayers: number;
     score: number;
   } | null>(null);
 
-  // Snake engine ref + React snapshot for rendering
+  // Snake engine ref + React snapshot
   const snakeRef = useRef<SnakeState>(createInitialSnakeState());
-  const [frame, setFrame] = useState<LiveBoardFrame>(() => toLiveFrame(snakeRef.current, ''));
+  const [snakeFrame, setSnakeFrame] = useState<SnakeLiveFrame>(() =>
+    toLiveFrame(snakeRef.current, ''),
+  );
   const [swipeHint, setSwipeHint] = useState<Direction | null>(null);
   const [boardSize, setBoardSize] = useState<number>(() =>
     Math.min(360, Math.max(260, (typeof window !== 'undefined' ? window.innerWidth : 360) - 44)),
@@ -89,24 +108,38 @@ export const PlayPage: React.FC = () => {
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
 
-    socket.on('game:countdown', (data: { countdownSec: number }) => {
+    socket.on('room:game_changed', (data: { gameType: GameType }) => {
+      if (data?.gameType) setGameType(data.gameType);
+    });
+
+    socket.on('game:countdown', (data: { countdownSec: number; gameType?: GameType }) => {
+      if (data.gameType) setGameType(data.gameType);
       setPhase('COUNTDOWN');
       setCountdownSec(data.countdownSec);
       setFinalRank(null);
       snakeRef.current = createInitialSnakeState();
       lastSentScoreRef.current = { score: -1, alive: true };
-      setFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
+      setSnakeFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
       soundFX.countdown(false);
     });
 
-    socket.on('game:start', (data: { remainingSec: number }) => {
-      setPhase('PLAYING');
-      setRemainingSec(data.remainingSec);
-      setFinalRank(null);
-      snakeRef.current = createInitialSnakeState();
-      lastSentScoreRef.current = { score: 0, alive: true };
-      setFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
-      soundFX.countdown(true);
+    socket.on(
+      'game:start',
+      (data: { remainingSec: number; gameType?: GameType; quizState?: QuizPublicState | null }) => {
+        if (data.gameType) setGameType(data.gameType);
+        if (data.quizState !== undefined) setQuizState(data.quizState);
+        setPhase('PLAYING');
+        setRemainingSec(data.remainingSec);
+        setFinalRank(null);
+        snakeRef.current = createInitialSnakeState();
+        lastSentScoreRef.current = { score: 0, alive: true };
+        setSnakeFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
+        soundFX.countdown(true);
+      },
+    );
+
+    socket.on('quiz:state', (qState: QuizPublicState) => {
+      setQuizState(qState);
     });
 
     socket.on('game:timer', (data: { remainingSec: number }) => {
@@ -126,12 +159,14 @@ export const PlayPage: React.FC = () => {
       setFinalRank(data);
     });
 
-    socket.on('game:reset', () => {
+    socket.on('game:reset', (data?: { gameType?: GameType }) => {
+      if (data?.gameType) setGameType(data.gameType);
       setPhase('LOBBY');
       setIsStreaming(false);
       setFinalRank(null);
+      setQuizState(null);
       snakeRef.current = createInitialSnakeState();
-      setFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
+      setSnakeFrame(toLiveFrame(snakeRef.current, playerIdRef.current));
     });
 
     socket.on('stream:toggle', (data: { enabled: boolean }) => {
@@ -153,9 +188,24 @@ export const PlayPage: React.FC = () => {
     };
   }, []);
 
-  // Main Snake auto-move game loop (runs locally at dynamic tick speed)
+  const emitScore = useCallback((score: number, alive: boolean) => {
+    socketRef.current?.emit('player:score', { score, alive });
+  }, []);
+
+  const emitFrame = useCallback((frame: OutboundLiveFrame) => {
+    socketRef.current?.emit('player:frame', frame);
+  }, []);
+
+  const submitQuizAnswer = useCallback(
+    (questionIndex: number, choiceIndex: number, cb: (ack: QuizAnswerAck) => void) => {
+      socketRef.current?.emit('player:quiz_answer', { questionIndex, choiceIndex }, cb);
+    },
+    [],
+  );
+
+  // Snake auto-move loop (only active when gameType === 'snake' && phase === 'PLAYING')
   useEffect(() => {
-    if (phase !== 'PLAYING') return;
+    if (phase !== 'PLAYING' || gameType !== 'snake') return;
 
     let timerId: number;
     const loop = () => {
@@ -174,30 +224,30 @@ export const PlayPage: React.FC = () => {
         navigator.vibrate?.(80);
       }
 
-      // Sync score/alive only when changed
       if (
         state.score !== lastSentScoreRef.current.score ||
         state.alive !== lastSentScoreRef.current.alive
       ) {
         lastSentScoreRef.current = { score: state.score, alive: state.alive };
-        socketRef.current?.emit('player:score', { score: state.score, alive: state.alive });
+        emitScore(state.score, state.alive);
       }
 
-      setFrame(toLiveFrame(state, playerId, now));
+      setSnakeFrame(toLiveFrame(state, playerIdRef.current, now));
       timerId = window.setTimeout(loop, getTickIntervalMs(state.score));
     };
 
     timerId = window.setTimeout(loop, getTickIntervalMs(snakeRef.current.score));
     return () => window.clearTimeout(timerId);
-  }, [phase, playerId]);
+  }, [phase, gameType, emitScore]);
 
-  // Push live frame at ~12 FPS ONLY when server enables Top-3 streaming
+  // Snake Top-3 live stream
   useEffect(() => {
-    if (phase !== 'PLAYING' || !isStreaming) return;
+    if (phase !== 'PLAYING' || gameType !== 'snake' || !isStreaming) return;
 
     const sendFrame = () => {
-      const f = toLiveFrame(snakeRef.current, playerId);
-      socketRef.current?.emit('player:frame', {
+      const f = toLiveFrame(snakeRef.current, playerIdRef.current);
+      emitFrame({
+        gameType: 'snake',
         gridSize: f.gridSize,
         snake: f.snake,
         food: f.food,
@@ -213,46 +263,45 @@ export const PlayPage: React.FC = () => {
     sendFrame();
     const interval = setInterval(sendFrame, 85);
     return () => clearInterval(interval);
-  }, [phase, isStreaming, playerId]);
+  }, [phase, gameType, isStreaming, emitFrame]);
 
-  const applyDirection = (dir: Direction) => {
-    if (phase !== 'PLAYING') return;
+  const applySnakeDirection = (dir: Direction) => {
+    if (phase !== 'PLAYING' || gameType !== 'snake') return;
     queueDirection(snakeRef.current, dir);
     setSwipeHint(dir);
     if (swipeHintTimerRef.current) window.clearTimeout(swipeHintTimerRef.current);
     swipeHintTimerRef.current = window.setTimeout(() => setSwipeHint(null), 220);
   };
 
-  // Keyboard support for desktop testing
+  // Keyboard support for Snake desktop testing
   useEffect(() => {
-    if (phase !== 'PLAYING') return;
+    if (phase !== 'PLAYING' || gameType !== 'snake') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
         e.preventDefault();
-        applyDirection('UP');
+        applySnakeDirection('UP');
       } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
         e.preventDefault();
-        applyDirection('DOWN');
+        applySnakeDirection('DOWN');
       } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
         e.preventDefault();
-        applyDirection('LEFT');
+        applySnakeDirection('LEFT');
       } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
         e.preventDefault();
-        applyDirection('RIGHT');
+        applySnakeDirection('RIGHT');
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase]);
+  }, [phase, gameType]);
 
-  // Continuous, instant-response swipe handler (triggers during touchmove, no need to lift finger!)
-  const handleTouchStart = (e: React.TouchEvent) => {
+  const handleSnakeTouchStart = (e: React.TouchEvent) => {
     const t = e.touches[0];
     touchAnchorRef.current = { x: t.clientX, y: t.clientY };
   };
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchAnchorRef.current || phase !== 'PLAYING') return;
+  const handleSnakeTouchMove = (e: React.TouchEvent) => {
+    if (!touchAnchorRef.current || phase !== 'PLAYING' || gameType !== 'snake') return;
     const t = e.touches[0];
     const dx = t.clientX - touchAnchorRef.current.x;
     const dy = t.clientY - touchAnchorRef.current.y;
@@ -260,15 +309,14 @@ export const PlayPage: React.FC = () => {
     if (Math.abs(dx) < SWIPE_THRESHOLD_PX && Math.abs(dy) < SWIPE_THRESHOLD_PX) return;
 
     if (Math.abs(dx) > Math.abs(dy)) {
-      applyDirection(dx > 0 ? 'RIGHT' : 'LEFT');
+      applySnakeDirection(dx > 0 ? 'RIGHT' : 'LEFT');
     } else {
-      applyDirection(dy > 0 ? 'DOWN' : 'UP');
+      applySnakeDirection(dy > 0 ? 'DOWN' : 'UP');
     }
-    // Reset anchor so user can chain swipes fluidly without lifting their thumb
     touchAnchorRef.current = { x: t.clientX, y: t.clientY };
   };
 
-  const handleTouchEnd = () => {
+  const handleSnakeTouchEnd = () => {
     touchAnchorRef.current = null;
   };
 
@@ -287,7 +335,7 @@ export const PlayPage: React.FC = () => {
         roomId: code,
         name: name.trim() || `賓客${Math.floor(100 + Math.random() * 900)}`,
         color,
-        playerId: playerId || undefined,
+        playerId: playerIdRef.current || undefined,
       },
       (res: PlayerJoinAck) => {
         if (!res.ok) {
@@ -299,22 +347,29 @@ export const PlayPage: React.FC = () => {
         playerIdRef.current = newId;
         setPlayerId(newId);
         if (res.roomId) setRoomId(res.roomId);
+        if (res.gameType) setGameType(res.gameType);
         if (res.phase) setPhase(res.phase);
         if (typeof res.remainingSec === 'number') setRemainingSec(res.remainingSec);
+        if (res.quizState) setQuizState(res.quizState);
       },
     );
   };
 
+  const meta = getGameMeta(gameType);
+  const lockViewport = joined && phase === 'PLAYING' && gameType !== 'quiz';
+
   return (
     <div
-      className={`mobile-page ${joined && phase === 'PLAYING' ? 'mobile-playing-lock' : ''}`}
-      onTouchStart={joined && phase === 'PLAYING' ? handleTouchStart : undefined}
-      onTouchMove={joined && phase === 'PLAYING' ? handleTouchMove : undefined}
-      onTouchEnd={joined && phase === 'PLAYING' ? handleTouchEnd : undefined}
+      className={`mobile-page ${lockViewport ? 'mobile-playing-lock' : ''}`}
+      onTouchStart={joined && phase === 'PLAYING' && gameType === 'snake' ? handleSnakeTouchStart : undefined}
+      onTouchMove={joined && phase === 'PLAYING' && gameType === 'snake' ? handleSnakeTouchMove : undefined}
+      onTouchEnd={joined && phase === 'PLAYING' && gameType === 'snake' ? handleSnakeTouchEnd : undefined}
     >
       {/* Top Status */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong style={{ fontSize: '1.08rem' }}>🐍 貪食蛇大賽</strong>
+        <strong style={{ fontSize: '1.05rem' }}>
+          {meta.emoji} {meta.name}
+        </strong>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button
             type="button"
@@ -333,7 +388,7 @@ export const PlayPage: React.FC = () => {
       {/* JOIN FORM */}
       {!joined && (
         <form className="mobile-card" onSubmit={handleJoin}>
-          <h2 style={{ margin: 0, textAlign: 'center' }}>加入遊戲大廳</h2>
+          <h2 style={{ margin: 0, textAlign: 'center' }}>加入派對遊戲大廳</h2>
 
           <div className="url-input-row">
             <label htmlFor="room-input">房間代碼</label>
@@ -388,27 +443,35 @@ export const PlayPage: React.FC = () => {
       {joined && phase === 'LOBBY' && (
         <div
           className="mobile-card"
-          style={{ alignItems: 'center', textAlign: 'center', padding: '36px 20px' }}
+          style={{ alignItems: 'center', textAlign: 'center', padding: '32px 20px' }}
         >
           <span className="color-dot" style={{ width: 28, height: 28, background: color }} />
           <h2 style={{ margin: 0 }}>{name || '已加入玩家'}</h2>
           <div style={{ color: 'var(--muted)' }}>房間代碼：{roomId}</div>
+
           <div
             style={{
-              marginTop: 12,
-              padding: '12px 18px',
+              marginTop: 8,
+              padding: '14px 18px',
               borderRadius: 14,
               background: 'rgba(99, 102, 241, 0.16)',
               border: '1px solid rgba(99, 102, 241, 0.35)',
-              fontWeight: 700,
+              width: '100%',
             }}
           >
-            ✅ 連線成功！等待大螢幕主持人開始遊戲...
+            <div style={{ fontSize: '0.82rem', color: 'var(--muted)', marginBottom: 4 }}>
+              下一局準備遊玩
+            </div>
+            <div style={{ fontSize: '1.3rem', fontWeight: 900 }}>
+              {meta.emoji} {meta.name}
+            </div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text)', marginTop: 6 }}>
+              {meta.controlHint}
+            </div>
           </div>
-          <div style={{ fontSize: '0.86rem', color: 'var(--muted)', lineHeight: 1.6, marginTop: 8 }}>
-            👆 玩法提示：直接用手指在螢幕上<strong>上下左右滑動</strong>控制方向！
-            <br />
-            🍎 紅果 +10 分 · 🔶 金元寶 +50 分 · ⚠️ 撞牆或撞身體即 Game Over！
+
+          <div style={{ fontSize: '0.85rem', color: '#86efac', fontWeight: 700, marginTop: 4 }}>
+            ✅ 已就緒！等待大螢幕主持人按下開始...
           </div>
         </div>
       )}
@@ -417,23 +480,26 @@ export const PlayPage: React.FC = () => {
       {joined && phase === 'COUNTDOWN' && (
         <div
           className="mobile-card"
-          style={{ alignItems: 'center', textAlign: 'center', padding: '48px 20px' }}
+          style={{ alignItems: 'center', textAlign: 'center', padding: '44px 20px' }}
         >
-          <div style={{ color: 'var(--muted)' }}>手指準備滑動！</div>
+          <div style={{ fontSize: '1.3rem', fontWeight: 800 }}>
+            {meta.emoji} {meta.name}
+          </div>
+          <div style={{ color: 'var(--muted)' }}>{meta.controlHint}</div>
           <div style={{ fontSize: '5.5rem', fontWeight: 900, color: 'var(--gold)' }}>
             {countdownSec}
           </div>
         </div>
       )}
 
-      {/* PLAYING (Full Snake + Pure Swipe Control, No Buttons) */}
-      {joined && phase === 'PLAYING' && (
+      {/* PLAYING — Mount Active Game Component */}
+      {joined && phase === 'PLAYING' && gameType === 'snake' && (
         <div className="mobile-play-area">
           <div className="mobile-hud">
             <div className="hud-item">
               <span className="hud-label">分數</span>
               <strong className="hud-value" style={{ color: 'var(--gold)' }}>
-                {frame.score}
+                {snakeFrame.score}
               </strong>
             </div>
 
@@ -441,9 +507,9 @@ export const PlayPage: React.FC = () => {
               <span className="hud-label">連擊</span>
               <strong
                 className="hud-value"
-                style={{ color: (frame.combo || 1) > 1 ? '#fb7185' : 'var(--muted)' }}
+                style={{ color: (snakeFrame.combo || 1) > 1 ? '#fb7185' : 'var(--muted)' }}
               >
-                {(frame.combo || 1) > 1 ? `🔥 x${frame.combo}` : 'x1'}
+                {(snakeFrame.combo || 1) > 1 ? `🔥 x${snakeFrame.combo}` : 'x1'}
               </strong>
             </div>
 
@@ -459,17 +525,15 @@ export const PlayPage: React.FC = () => {
           </div>
 
           {isStreaming && (
-            <div className="stream-banner">
-              🔴 你目前是前三名！畫面正在大螢幕實況中
-            </div>
+            <div className="stream-banner">🔴 你目前是前三名！畫面正在大螢幕實況中</div>
           )}
 
           <div style={{ position: 'relative', display: 'flex', justifyContent: 'center' }}>
-            <LiveBoardCanvas frame={frame} color={color} size={boardSize} />
+            <LiveBoardCanvas frame={snakeFrame} color={color} size={boardSize} />
             {swipeHint && <div className="swipe-flash">{DIR_ARROW[swipeHint]}</div>}
           </div>
 
-          {frame.alive ? (
+          {snakeFrame.alive ? (
             <div className="swipe-pad">
               <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'rgba(255,255,255,0.65)' }}>
                 👆 在畫面任意處滑動控制方向
@@ -490,14 +554,47 @@ export const PlayPage: React.FC = () => {
                 💀 GAME OVER
               </div>
               <div style={{ fontSize: '0.88rem', color: 'var(--text)' }}>
-                你的最終分數：<strong style={{ color: 'var(--gold)' }}>{frame.score} 分</strong>
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>
-                請看大螢幕，等待本局時間結束結算排名！
+                最終分數：<strong style={{ color: 'var(--gold)' }}>{snakeFrame.score} 分</strong>
               </div>
             </div>
           )}
         </div>
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'redpacket' && (
+        <RedPacketMobile remainingSec={remainingSec} onScoreChange={emitScore} />
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'shake' && (
+        <ShakeMobile remainingSec={remainingSec} color={color} onScoreChange={emitScore} />
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'quiz' && (
+        <QuizMobile quizState={quizState} onSubmitAnswer={submitQuizAnswer} />
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'dodge' && (
+        <DodgeMobile
+          playerId={playerId}
+          color={color}
+          remainingSec={remainingSec}
+          isStreaming={isStreaming}
+          boardSize={boardSize}
+          onScoreChange={emitScore}
+          onEmitFrame={emitFrame}
+        />
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'galaxian' && (
+        <GalaxianMobile
+          playerId={playerId}
+          color={color}
+          remainingSec={remainingSec}
+          isStreaming={isStreaming}
+          boardSize={boardSize}
+          onScoreChange={emitScore}
+          onEmitFrame={emitFrame}
+        />
       )}
 
       {/* FINISHED */}
@@ -506,7 +603,9 @@ export const PlayPage: React.FC = () => {
           className="mobile-card"
           style={{ alignItems: 'center', textAlign: 'center', padding: '36px 20px' }}
         >
-          <h2 style={{ margin: 0, color: 'var(--gold)' }}>🏁 比賽結束！</h2>
+          <h2 style={{ margin: 0, color: 'var(--gold)' }}>
+            🏁 {meta.emoji} {meta.name} 結束！
+          </h2>
           {finalRank ? (
             <>
               <div style={{ fontSize: '2.6rem', fontWeight: 900 }}>
@@ -523,10 +622,10 @@ export const PlayPage: React.FC = () => {
               </div>
             </>
           ) : (
-            <div style={{ color: 'var(--muted)' }}>你的分數：{frame.score} 分（正在統計名次...）</div>
+            <div style={{ color: 'var(--muted)' }}>正在統計最終名次...</div>
           )}
           <div style={{ fontSize: '0.85rem', color: 'var(--muted)', marginTop: 8 }}>
-            請看大螢幕頒獎！等待主持人開啟下一場
+            免重新掃碼！等待主持人選擇下一款遊戲即可繼續玩
           </div>
         </div>
       )}

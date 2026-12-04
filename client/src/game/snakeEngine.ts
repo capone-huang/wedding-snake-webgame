@@ -1,4 +1,4 @@
-import type { Direction, LiveBoardFrame } from '../../../shared/types';
+import type { Direction, SnakeLiveFrame } from '../../../shared/types';
 
 export const GRID_SIZE = 20;
 
@@ -194,8 +194,9 @@ export function toLiveFrame(
   state: SnakeState,
   playerId: string,
   now = Date.now(),
-): LiveBoardFrame {
+): SnakeLiveFrame {
   return {
+    gameType: 'snake',
     playerId,
     gridSize: state.gridSize,
     snake: state.snake,

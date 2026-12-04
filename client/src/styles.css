@@ -645,3 +645,265 @@ button {
   font-size: 0.9rem;
   text-align: center;
 }
+
+/* ---- Multi-Game Lobby Selector ---- */
+.game-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1100px) {
+  .game-selector-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.game-select-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid var(--card-border);
+  border-radius: 16px;
+  padding: 14px;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-align: left;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.game-select-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(129, 140, 248, 0.55);
+}
+
+.game-select-card.active {
+  border-color: var(--gold);
+  background: linear-gradient(145deg, rgba(251, 191, 36, 0.16), rgba(99, 102, 241, 0.18));
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.15);
+}
+
+.live-tag-mini {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* ---- Red Packet Rain Mobile ---- */
+.redpacket-arena {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(circle at top, #3b0a18, #12060c);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  touch-action: none;
+}
+
+.falling-item {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  background: transparent;
+  font-size: 2.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  user-select: none;
+  touch-action: none;
+}
+
+.float-score {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-weight: 900;
+  font-size: 1.25rem;
+  pointer-events: none;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+/* ---- Shake Race Mobile ---- */
+.shake-pad {
+  flex: 1;
+  border-radius: 22px;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.22), rgba(15, 23, 42, 0.88));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  touch-action: none;
+  transition: transform 0.08s ease;
+}
+
+.energy-bar-bg {
+  width: 85%;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.energy-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.08s linear;
+}
+
+/* ---- Quiz Mobile & Host ---- */
+.quiz-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.quiz-choice-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  color: #ffffff;
+  text-align: left;
+  transition: transform 0.1s ease, opacity 0.2s ease;
+}
+
+.quiz-choice-btn:active {
+  transform: scale(0.98);
+}
+
+.quiz-choice-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.quiz-host-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 16px;
+}
+
+.quiz-host-main {
+  justify-content: space-between;
+}
+
+.quiz-prompt-box {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.4;
+  text-align: center;
+  padding: 24px 20px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid var(--card-border);
+}
+
+.quiz-host-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.quiz-host-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 20px;
+  border-radius: 18px;
+  color: #ffffff;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+/* ---- Host Race View (Red Packet & Shake) ---- */
+.race-stage {
+  flex: 1;
+  min-height: 0;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: hidden;
+}
+
+.race-lanes {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 8px;
+  min-height: 0;
+}
+
+.race-lane {
+  display: grid;
+  grid-template-columns: 44px 150px 1fr 90px;
+  align-items: center;
+  gap: 12px;
+}
+
+.race-rank {
+  font-size: 1.25rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.race-name {
+  font-weight: 800;
+  font-size: 1.05rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.race-track {
+  height: 32px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  padding: 3px;
+}
+
+.race-bar {
+  height: 100%;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 8px;
+  transition: width 0.35s ease;
+}
+
+.race-runner {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.race-score {
+  font-weight: 900;
+  font-size: 1.15rem;
+  color: var(--gold);
+  text-align: right;
+}

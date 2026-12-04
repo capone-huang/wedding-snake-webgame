@@ -1,10 +1,17 @@
 import type { Server } from 'socket.io';
-import type {
-  GamePhase,
-  LiveBoardFrame,
-  PlayerSummary,
-  RoomStateSnapshot,
+import {
+  GAME_CATALOG,
+  getGameMeta,
+  type GamePhase,
+  type GameType,
+  type LiveBoardFrame,
+  type PlayerSummary,
+  type QuizAnswerAck,
+  type QuizPublicState,
+  type QuizQuestion,
+  type RoomStateSnapshot,
 } from '../../shared/types.js';
+import { DEFAULT_QUIZ_QUESTIONS } from './quizBank.js';
 
 export interface PlayerRecord {
   id: string;
@@ -18,8 +25,19 @@ export interface PlayerRecord {
   lastFrameAt: number;
 }
 
+interface QuizRuntime {
+  questions: QuizQuestion[];
+  questionIndex: number;
+  stage: 'QUESTION' | 'REVEAL';
+  stageEndsAt: number;
+  stageRemainingSec: number;
+  answerCounts: [number, number, number, number];
+  answeredPlayerIds: Set<string>;
+}
+
 export interface Room {
   roomId: string;
+  gameType: GameType;
   hostSocketId: string | null;
   phase: GamePhase;
   maxPlayers: number;
@@ -29,6 +47,7 @@ export interface Room {
   players: Map<string, PlayerRecord>;
   recentJoiners: Pick<PlayerSummary, 'id' | 'name' | 'color'>[];
   top3Ids: Set<string>;
+  quiz?: QuizRuntime | null;
   dirty: boolean;
   tickInterval?: NodeJS.Timeout;
   timerInterval?: NodeJS.Timeout;
@@ -36,6 +55,8 @@ export interface Room {
 }
 
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const QUIZ_QUESTION_SEC = 12;
+const QUIZ_REVEAL_SEC = 4;
 
 function generateRoomCode(existing: Set<string>): string {
   for (let attempt = 0; attempt < 50; attempt++) {
@@ -46,6 +67,10 @@ function generateRoomCode(existing: Set<string>): string {
     if (!existing.has(code)) return code;
   }
   return Math.random().toString(36).slice(2, 6).toUpperCase();
+}
+
+function isValidGameType(val: string): val is GameType {
+  return GAME_CATALOG.some((g) => g.id === val);
 }
 
 export class RoomManager {
@@ -59,7 +84,6 @@ export class RoomManager {
   }
 
   createRoom(hostSocketId: string, preferredRoomId?: string): Room {
-    // Detach previous host room if this socket already hosted one
     const prevRoomId = this.socketToHostRoom.get(hostSocketId);
     if (prevRoomId) {
       const prev = this.rooms.get(prevRoomId);
@@ -68,7 +92,6 @@ export class RoomManager {
       }
     }
 
-    // Reclaim existing room if requested and valid
     if (preferredRoomId) {
       const existing = this.rooms.get(preferredRoomId.toUpperCase());
       if (existing) {
@@ -81,6 +104,7 @@ export class RoomManager {
     const roomId = generateRoomCode(new Set(this.rooms.keys()));
     const room: Room = {
       roomId,
+      gameType: 'snake',
       hostSocketId,
       phase: 'LOBBY',
       maxPlayers: 600,
@@ -90,11 +114,11 @@ export class RoomManager {
       players: new Map(),
       recentJoiners: [],
       top3Ids: new Set(),
+      quiz: null,
       dirty: true,
       createdAt: Date.now(),
     };
 
-    // Fixed 500ms tick per room prevents O(N^2) broadcast storms at 500+ players
     room.tickInterval = setInterval(() => {
       this.tickRoom(room);
     }, 500);
@@ -123,6 +147,19 @@ export class RoomManager {
     return { room, player };
   }
 
+  selectGame(room: Room, gameType: string): void {
+    if (room.phase !== 'LOBBY') return;
+    if (!isValidGameType(gameType)) return;
+    const meta = getGameMeta(gameType);
+    room.gameType = gameType;
+    room.durationSec = meta.defaultDurationSec;
+    room.remainingSec = meta.defaultDurationSec;
+    room.quiz = null;
+    room.dirty = true;
+    this.io.to(room.roomId).emit('room:game_changed', { gameType });
+    this.emitHostSnapshot(room);
+  }
+
   joinPlayer(
     socketId: string,
     roomIdInput: string,
@@ -138,10 +175,8 @@ export class RoomManager {
     const name = rawName.trim().slice(0, 16) || `玩家${room.players.size + 1}`;
     const safeColor = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#22c55e';
 
-    // Reconnect existing player if ID matches
     if (existingPlayerId && room.players.has(existingPlayerId)) {
       const existing = room.players.get(existingPlayerId)!;
-      // Clean up old socket mapping
       if (existing.socketId && existing.socketId !== socketId) {
         this.socketToPlayer.delete(existing.socketId);
       }
@@ -151,7 +186,6 @@ export class RoomManager {
       existing.color = safeColor;
       this.socketToPlayer.set(socketId, { roomId: room.roomId, playerId: existing.id });
       room.dirty = true;
-      // If currently in Top 3 during PLAYING, re-enable streaming
       if (room.phase === 'PLAYING' && room.top3Ids.has(existing.id)) {
         this.io.to(socketId).emit('stream:toggle', { enabled: true, fps: 12 });
       }
@@ -192,8 +226,8 @@ export class RoomManager {
     if (!ctx) return;
     const { room, player } = ctx;
     if (room.phase !== 'PLAYING') return;
+    if (room.gameType === 'quiz') return; // Quiz scores are server-authoritative
 
-    // Basic sanity clamp
     const safeScore = Math.max(0, Math.min(999999, Math.floor(Number(score) || 0)));
     if (player.score !== safeScore || player.alive !== Boolean(alive)) {
       player.score = safeScore;
@@ -202,33 +236,61 @@ export class RoomManager {
     }
   }
 
+  submitQuizAnswer(socketId: string, questionIndex: number, choiceIndex: number): QuizAnswerAck {
+    const ctx = this.getPlayerContext(socketId);
+    if (!ctx) return { ok: false };
+    const { room, player } = ctx;
+    if (room.phase !== 'PLAYING' || room.gameType !== 'quiz' || !room.quiz) {
+      return { ok: false };
+    }
+
+    const q = room.quiz;
+    if (q.stage !== 'QUESTION' || q.questionIndex !== questionIndex) {
+      return { ok: false };
+    }
+    if (choiceIndex < 0 || choiceIndex > 3) return { ok: false };
+    if (q.answeredPlayerIds.has(player.id)) return { ok: false };
+
+    q.answeredPlayerIds.add(player.id);
+    q.answerCounts[choiceIndex] += 1;
+
+    const currentQ = q.questions[q.questionIndex];
+    const correct = choiceIndex === currentQ.correctIndex;
+    let pointsAwarded = 0;
+
+    if (correct) {
+      const remainingMs = Math.max(0, q.stageEndsAt - Date.now());
+      const speedBonus = Math.round((remainingMs / (QUIZ_QUESTION_SEC * 1000)) * 500);
+      pointsAwarded = 500 + speedBonus;
+      player.score += pointsAwarded;
+    }
+
+    room.dirty = true;
+    return {
+      ok: true,
+      correct,
+      pointsAwarded,
+      totalScore: player.score,
+    };
+  }
+
   forwardLiveFrame(socketId: string, frame: Omit<LiveBoardFrame, 'playerId' | 'ts'>): void {
     const ctx = this.getPlayerContext(socketId);
     if (!ctx) return;
     const { room, player } = ctx;
 
     if (room.phase !== 'PLAYING' || !room.hostSocketId) return;
-    // Only allow players currently in Top 3 to forward frames to the Host screen
     if (!room.top3Ids.has(player.id)) return;
 
     const now = Date.now();
-    // Rate-limit to ~15 FPS max per Top-3 player
     if (now - player.lastFrameAt < 65) return;
     player.lastFrameAt = now;
 
-    const payload: LiveBoardFrame = {
+    const payload = {
+      ...frame,
       playerId: player.id,
-      gridSize: frame.gridSize,
-      snake: frame.snake,
-      food: frame.food,
-      bonusFood: frame.bonusFood ?? null,
-      direction: frame.direction,
-      score: frame.score,
-      combo: frame.combo ?? 1,
-      alive: frame.alive,
-      invincible: Boolean(frame.invincible),
       ts: now,
-    };
+    } as LiveBoardFrame;
 
     this.io.to(room.hostSocketId).emit('host:live_frame', payload);
   }
@@ -240,12 +302,12 @@ export class RoomManager {
       room.durationSec = Math.floor(durationSec);
     }
 
-    // Reset all player scores for the new round
     for (const p of room.players.values()) {
       p.score = 0;
       p.alive = true;
     }
     this.clearTop3Streams(room);
+    room.quiz = null;
 
     room.phase = 'COUNTDOWN';
     room.countdownSec = 3;
@@ -253,7 +315,10 @@ export class RoomManager {
     room.dirty = true;
 
     this.emitHostSnapshot(room);
-    this.io.to(room.roomId).emit('game:countdown', { countdownSec: room.countdownSec });
+    this.io.to(room.roomId).emit('game:countdown', {
+      countdownSec: room.countdownSec,
+      gameType: room.gameType,
+    });
 
     if (room.timerInterval) clearInterval(room.timerInterval);
 
@@ -261,31 +326,119 @@ export class RoomManager {
       if (room.phase === 'COUNTDOWN') {
         room.countdownSec -= 1;
         if (room.countdownSec > 0) {
-          this.io.to(room.roomId).emit('game:countdown', { countdownSec: room.countdownSec });
+          this.io.to(room.roomId).emit('game:countdown', {
+            countdownSec: room.countdownSec,
+            gameType: room.gameType,
+          });
           this.emitHostSnapshot(room);
         } else {
           room.phase = 'PLAYING';
-          room.remainingSec = room.durationSec;
           room.dirty = true;
-          this.io.to(room.roomId).emit('game:start', {
-            durationSec: room.durationSec,
-            remainingSec: room.remainingSec,
-          });
-          this.tickRoom(room);
+
+          if (room.gameType === 'quiz') {
+            this.initQuizRound(room);
+          } else {
+            room.remainingSec = room.durationSec;
+            this.io.to(room.roomId).emit('game:start', {
+              gameType: room.gameType,
+              durationSec: room.durationSec,
+              remainingSec: room.remainingSec,
+            });
+            this.tickRoom(room);
+          }
         }
       } else if (room.phase === 'PLAYING') {
-        room.remainingSec -= 1;
-        room.dirty = true;
-
-        if (room.remainingSec <= 0) {
-          room.remainingSec = 0;
-          this.finishGame(room);
+        if (room.gameType === 'quiz') {
+          this.tickQuizSecond(room);
         } else {
-          // Lightweight 1Hz timer sync for all players
-          this.io.to(room.roomId).emit('game:timer', { remainingSec: room.remainingSec });
+          room.remainingSec -= 1;
+          room.dirty = true;
+
+          if (room.remainingSec <= 0) {
+            room.remainingSec = 0;
+            this.finishGame(room);
+          } else {
+            this.io.to(room.roomId).emit('game:timer', { remainingSec: room.remainingSec });
+          }
         }
       }
     }, 1000);
+  }
+
+  private initQuizRound(room: Room): void {
+    const questions = DEFAULT_QUIZ_QUESTIONS;
+    room.quiz = {
+      questions,
+      questionIndex: 0,
+      stage: 'QUESTION',
+      stageEndsAt: Date.now() + QUIZ_QUESTION_SEC * 1000,
+      stageRemainingSec: QUIZ_QUESTION_SEC,
+      answerCounts: [0, 0, 0, 0],
+      answeredPlayerIds: new Set(),
+    };
+    room.remainingSec = questions.length * (QUIZ_QUESTION_SEC + QUIZ_REVEAL_SEC);
+
+    const quizState = this.getPublicQuizState(room);
+    this.io.to(room.roomId).emit('game:start', {
+      gameType: room.gameType,
+      durationSec: room.remainingSec,
+      remainingSec: room.remainingSec,
+      quizState,
+    });
+    this.io.to(room.roomId).emit('quiz:state', quizState);
+    this.emitHostSnapshot(room);
+  }
+
+  private tickQuizSecond(room: Room): void {
+    const q = room.quiz;
+    if (!q) return;
+
+    q.stageRemainingSec -= 1;
+    room.remainingSec = Math.max(0, room.remainingSec - 1);
+
+    if (q.stageRemainingSec <= 0) {
+      if (q.stage === 'QUESTION') {
+        q.stage = 'REVEAL';
+        q.stageRemainingSec = QUIZ_REVEAL_SEC;
+        q.stageEndsAt = Date.now() + QUIZ_REVEAL_SEC * 1000;
+      } else {
+        // Advance to next question or finish
+        if (q.questionIndex + 1 >= q.questions.length) {
+          this.finishGame(room);
+          return;
+        }
+        q.questionIndex += 1;
+        q.stage = 'QUESTION';
+        q.stageRemainingSec = QUIZ_QUESTION_SEC;
+        q.stageEndsAt = Date.now() + QUIZ_QUESTION_SEC * 1000;
+        q.answerCounts = [0, 0, 0, 0];
+        q.answeredPlayerIds.clear();
+      }
+    }
+
+    const quizState = this.getPublicQuizState(room);
+    this.io.to(room.roomId).emit('quiz:state', quizState);
+    room.dirty = true;
+    this.emitHostSnapshot(room);
+  }
+
+  getPublicQuizState(room: Room): QuizPublicState | null {
+    const q = room.quiz;
+    if (!q) return null;
+    const current = q.questions[q.questionIndex];
+    if (!current) return null;
+
+    return {
+      questionIndex: q.questionIndex,
+      totalQuestions: q.questions.length,
+      prompt: current.prompt,
+      options: current.options,
+      stage: q.stage,
+      stageRemainingSec: q.stageRemainingSec,
+      correctIndex: q.stage === 'REVEAL' ? current.correctIndex : undefined,
+      answerCounts: [...q.answerCounts] as [number, number, number, number],
+      answeredPlayers: q.answeredPlayerIds.size,
+    };
   }
 
   finishGame(room: Room): void {
@@ -295,18 +448,17 @@ export class RoomManager {
     }
 
     room.phase = 'FINISHED';
+    room.quiz = null;
     this.clearTop3Streams(room);
 
     const ranked = this.getRankedPlayers(room);
     const top10 = ranked.slice(0, 10);
 
-    // Send final leaderboard to everyone in the room
     this.io.to(room.roomId).emit('game:finish', {
       leaderboard: top10,
       totalPlayers: room.players.size,
     });
 
-    // Send personal rank to each connected player
     for (let i = 0; i < ranked.length; i++) {
       const p = ranked[i];
       const rec = room.players.get(p.id);
@@ -333,6 +485,7 @@ export class RoomManager {
     room.phase = 'LOBBY';
     room.countdownSec = 0;
     room.remainingSec = room.durationSec;
+    room.quiz = null;
 
     for (const p of room.players.values()) {
       this.socketToPlayer.delete(p.socketId);
@@ -359,8 +512,8 @@ export class RoomManager {
     room.phase = 'LOBBY';
     room.countdownSec = 0;
     room.remainingSec = room.durationSec;
+    room.quiz = null;
 
-    // Remove disconnected players on reset, keep connected ones
     for (const [id, p] of room.players.entries()) {
       if (!p.connected) {
         room.players.delete(id);
@@ -370,13 +523,12 @@ export class RoomManager {
       }
     }
 
-    this.io.to(room.roomId).emit('game:reset', { phase: 'LOBBY' });
+    this.io.to(room.roomId).emit('game:reset', { phase: 'LOBBY', gameType: room.gameType });
     room.dirty = true;
     this.emitHostSnapshot(room);
   }
 
   handleDisconnect(socketId: string): void {
-    // Check if host disconnected
     const hostRoomId = this.socketToHostRoom.get(socketId);
     if (hostRoomId) {
       this.socketToHostRoom.delete(socketId);
@@ -386,7 +538,6 @@ export class RoomManager {
       }
     }
 
-    // Check if player disconnected
     const ref = this.socketToPlayer.get(socketId);
     if (ref) {
       this.socketToPlayer.delete(socketId);
@@ -418,6 +569,7 @@ export class RoomManager {
 
     return {
       roomId: room.roomId,
+      gameType: room.gameType,
       phase: room.phase,
       playerCount: connectedCount,
       maxPlayers: room.maxPlayers,
@@ -427,6 +579,7 @@ export class RoomManager {
       leaderboard,
       recentJoiners: room.recentJoiners,
       top3Ids,
+      quizState: this.getPublicQuizState(room),
     };
   }
 
@@ -460,7 +613,7 @@ export class RoomManager {
     if (!room.dirty) return;
     room.dirty = false;
 
-    if (room.phase === 'PLAYING') {
+    if (room.phase === 'PLAYING' && getGameMeta(room.gameType).supportsTop3Live) {
       this.syncTop3Streams(room);
     }
 
@@ -469,7 +622,6 @@ export class RoomManager {
 
   private syncTop3Streams(room: Room): void {
     const ranked = this.getRankedPlayers(room);
-    // Prefer connected players for Top 3 live view
     const nextTop3 = new Set<string>();
     for (const p of ranked) {
       if (p.connected) {
@@ -478,7 +630,6 @@ export class RoomManager {
       }
     }
 
-    // Disable stream for players who fell out of Top 3
     for (const oldId of room.top3Ids) {
       if (!nextTop3.has(oldId)) {
         const rec = room.players.get(oldId);
@@ -488,7 +639,6 @@ export class RoomManager {
       }
     }
 
-    // Enable stream for players who entered Top 3
     for (const newId of nextTop3) {
       if (!room.top3Ids.has(newId)) {
         const rec = room.players.get(newId);
