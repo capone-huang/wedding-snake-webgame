@@ -75,6 +75,20 @@ class SoundFX {
     this.playTone(720, 0.05, 'sine', 0.08);
   }
 
+  flap(): void {
+    this.playTone(360, 0.06, 'triangle', 0.11, 0);
+    this.playTone(540, 0.06, 'sine', 0.09, 0.03);
+  }
+
+  rotate(): void {
+    this.playTone(460, 0.045, 'triangle', 0.09, 0);
+  }
+
+  drop(): void {
+    this.playTone(210, 0.07, 'square', 0.08, 0);
+    this.playTone(140, 0.06, 'triangle', 0.09, 0.03);
+  }
+
   finish(): void {
     this.playTone(523, 0.14, 'triangle', 0.16, 0);
     this.playTone(659, 0.14, 'triangle', 0.16, 0.12);

@@ -6,12 +6,15 @@ import { LiveBoardCanvas } from '../components/LiveBoardCanvas';
 import { DodgeCanvas } from '../components/DodgeCanvas';
 import { GalaxianCanvas } from '../components/GalaxianCanvas';
 import { ViceCityCanvas } from '../components/ViceCityCanvas';
+import { FlappyCanvas } from '../components/FlappyCanvas';
+import { TetrisCanvas } from '../components/TetrisCanvas';
 import { HostRaceView } from '../components/HostRaceView';
 import { soundFX } from '../game/sound';
 import {
   GAME_CATALOG,
   getGameMeta,
   type DodgeLiveFrame,
+  type FlappyLiveFrame,
   type GalaxianLiveFrame,
   type GameType,
   type HostCreateRoomAck,
@@ -19,6 +22,7 @@ import {
   type RoomStateSnapshot,
   type ServerInfoResponse,
   type SnakeLiveFrame,
+  type TetrisLiveFrame,
   type ViceCityLiveFrame,
 } from '../../../shared/types';
 
@@ -469,6 +473,14 @@ export const HostPage: React.FC = () => {
                   snapshot.gameType === 'vicecity' && frame?.gameType === 'vicecity'
                     ? (frame as ViceCityLiveFrame)
                     : undefined;
+                const flappyFrame =
+                  snapshot.gameType === 'flappy' && frame?.gameType === 'flappy'
+                    ? (frame as FlappyLiveFrame)
+                    : undefined;
+                const tetrisFrame =
+                  snapshot.gameType === 'tetris' && frame?.gameType === 'tetris'
+                    ? (frame as TetrisLiveFrame)
+                    : undefined;
 
                 return (
                   <div key={idx} className={`live-card-full rank-${idx + 1}`}>
@@ -501,6 +513,9 @@ export const HostPage: React.FC = () => {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                         {snakeFrame && (snakeFrame.combo || 1) > 1 && (
                           <span className="combo-pill">🔥 x{snakeFrame.combo}</span>
+                        )}
+                        {tetrisFrame && tetrisFrame.combo > 1 && (
+                          <span className="combo-pill">🔥 x{tetrisFrame.combo}</span>
                         )}
                         <strong style={{ color: 'var(--gold)', fontSize: '1.55rem' }}>
                           {player ? `${player.score}` : '0'}
@@ -537,6 +552,22 @@ export const HostPage: React.FC = () => {
                       <ViceCityCanvas
                         frame={viceCityFrame}
                         color={player?.color || '#f472b6'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
+                      />
+                    )}
+                    {snapshot.gameType === 'flappy' && (
+                      <FlappyCanvas
+                        frame={flappyFrame}
+                        color={player?.color || '#f39800'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
+                      />
+                    )}
+                    {snapshot.gameType === 'tetris' && (
+                      <TetrisCanvas
+                        frame={tetrisFrame}
+                        color={player?.color || '#f39800'}
                         responsive
                         placeholderText={player ? '連線串流中...' : '尚無玩家'}
                       />
