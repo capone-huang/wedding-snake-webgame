@@ -5,6 +5,7 @@ import { createGameSocket } from '../socket';
 import { LiveBoardCanvas } from '../components/LiveBoardCanvas';
 import { DodgeCanvas } from '../components/DodgeCanvas';
 import { GalaxianCanvas } from '../components/GalaxianCanvas';
+import { ViceCityCanvas } from '../components/ViceCityCanvas';
 import { HostRaceView } from '../components/HostRaceView';
 import { QuizHostView } from '../components/QuizHostView';
 import { soundFX } from '../game/sound';
@@ -19,6 +20,7 @@ import {
   type RoomStateSnapshot,
   type ServerInfoResponse,
   type SnakeLiveFrame,
+  type ViceCityLiveFrame,
 } from '../../../shared/types';
 
 const MEDALS = ['🥇 第 1 名', '🥈 第 2 名', '🥉 第 3 名'];
@@ -302,7 +304,7 @@ export const HostPage: React.FC = () => {
                     marginBottom: 12,
                   }}
                 >
-                  <h2 style={{ margin: 0 }}>🎮 選擇本局遊戲（共 6 款）</h2>
+                  <h2 style={{ margin: 0 }}>🎮 選擇本局遊戲（共 {GAME_CATALOG.length} 款）</h2>
                   <div className="controls-row">
                     {snapshot.gameType !== 'quiz' && (
                       <select
@@ -414,6 +416,10 @@ export const HostPage: React.FC = () => {
                   snapshot.gameType === 'galaxian' && frame?.gameType === 'galaxian'
                     ? (frame as GalaxianLiveFrame)
                     : undefined;
+                const viceCityFrame =
+                  snapshot.gameType === 'vicecity' && frame?.gameType === 'vicecity'
+                    ? (frame as ViceCityLiveFrame)
+                    : undefined;
 
                 return (
                   <div key={idx} className={`live-card-full rank-${idx + 1}`}>
@@ -474,6 +480,14 @@ export const HostPage: React.FC = () => {
                       <GalaxianCanvas
                         frame={galaxianFrame}
                         color={player?.color || '#38bdf8'}
+                        responsive
+                        placeholderText={player ? '連線串流中...' : '尚無玩家'}
+                      />
+                    )}
+                    {snapshot.gameType === 'vicecity' && (
+                      <ViceCityCanvas
+                        frame={viceCityFrame}
+                        color={player?.color || '#f472b6'}
                         responsive
                         placeholderText={player ? '連線串流中...' : '尚無玩家'}
                       />

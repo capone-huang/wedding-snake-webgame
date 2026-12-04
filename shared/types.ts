@@ -1,4 +1,11 @@
-export type GameType = 'snake' | 'redpacket' | 'shake' | 'quiz' | 'dodge' | 'galaxian';
+export type GameType =
+  | 'snake'
+  | 'redpacket'
+  | 'shake'
+  | 'quiz'
+  | 'dodge'
+  | 'galaxian'
+  | 'vicecity';
 
 export type GamePhase = 'LOBBY' | 'COUNTDOWN' | 'PLAYING' | 'FINISHED';
 
@@ -66,6 +73,15 @@ export const GAME_CATALOG: GameMeta[] = [
     emoji: '👾',
     shortDesc: '復古街機射擊！左右拖曳戰機自動連發，擊落俯衝外星艦隊！',
     controlHint: '手指左右拖曳移動戰機（自動射擊），躲避敵機與子彈',
+    defaultDurationSec: 60,
+    supportsTop3Live: true,
+  },
+  {
+    id: 'vicecity',
+    name: '罪惡都市大逃亡',
+    emoji: '🌴',
+    shortDesc: 'GTA 6 邁阿密霓虹風格！飆車搶美金鑽石、閃避五星通緝警車！',
+    controlHint: '手指左右拖曳變換車道，搶美金 (+50) 與鑽石 (+150)，避開警車與路障',
     defaultDurationSec: 60,
     supportsTop3Live: true,
   },
@@ -153,12 +169,34 @@ export interface GalaxianLiveFrame {
   ts: number;
 }
 
-export type LiveBoardFrame = SnakeLiveFrame | DodgeLiveFrame | GalaxianLiveFrame;
+export interface ViceCityLiveFrame {
+  gameType: 'vicecity';
+  playerId: string;
+  /** Player sports car x in 14..86 */
+  carX: number;
+  /** Obstacles: [x, y, kind(0=police, 1=roadblock)] */
+  obstacles: [number, number, number][];
+  /** Pickups: [x, y, kind(0=cash, 1=diamond, 2=nitro)] */
+  pickups: [number, number, number][];
+  /** Wanted level 1..5 */
+  stars: number;
+  nitroActive: boolean;
+  score: number;
+  alive: boolean;
+  ts: number;
+}
+
+export type LiveBoardFrame =
+  | SnakeLiveFrame
+  | DodgeLiveFrame
+  | GalaxianLiveFrame
+  | ViceCityLiveFrame;
 
 export type OutboundLiveFrame =
   | Omit<SnakeLiveFrame, 'playerId' | 'ts'>
   | Omit<DodgeLiveFrame, 'playerId' | 'ts'>
-  | Omit<GalaxianLiveFrame, 'playerId' | 'ts'>;
+  | Omit<GalaxianLiveFrame, 'playerId' | 'ts'>
+  | Omit<ViceCityLiveFrame, 'playerId' | 'ts'>;
 
 export interface RoomStateSnapshot {
   roomId: string;

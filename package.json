@@ -2,6 +2,7 @@
   "name": "wedding-snake-webgame",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "500-player wedding/party multiplayer Snake game with Web Host QR lobby and Top-3 live view",
   "scripts": {
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",

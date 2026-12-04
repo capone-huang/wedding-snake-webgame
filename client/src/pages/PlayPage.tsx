@@ -17,6 +17,7 @@ import { ShakeMobile } from '../games/ShakeMobile';
 import { QuizMobile } from '../games/QuizMobile';
 import { DodgeMobile } from '../games/DodgeMobile';
 import { GalaxianMobile } from '../games/GalaxianMobile';
+import { ViceCityMobile } from '../games/ViceCityMobile';
 import {
   getGameMeta,
   type Direction,
@@ -587,6 +588,18 @@ export const PlayPage: React.FC = () => {
 
       {joined && phase === 'PLAYING' && gameType === 'galaxian' && (
         <GalaxianMobile
+          playerId={playerId}
+          color={color}
+          remainingSec={remainingSec}
+          isStreaming={isStreaming}
+          boardSize={boardSize}
+          onScoreChange={emitScore}
+          onEmitFrame={emitFrame}
+        />
+      )}
+
+      {joined && phase === 'PLAYING' && gameType === 'vicecity' && (
+        <ViceCityMobile
           playerId={playerId}
           color={color}
           remainingSec={remainingSec}
