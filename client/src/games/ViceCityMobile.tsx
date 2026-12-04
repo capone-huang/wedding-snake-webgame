@@ -26,7 +26,8 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
 }) => {
   const stateRef = useRef({
     carX: 50,
-    obstacles: [] as [number, number, number][],
+    /** Obstacles: [x, y, kind(0=police,1=scooter,2=pedestrian), vx] */
+    obstacles: [] as [number, number, number, number][],
     pickups: [] as [number, number, number][],
     score: 0,
     stars: 1,
@@ -114,7 +115,27 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
             // Fewer police cars (~16%), lots of scooters (~58%) + pedestrians (~26%)
             const r = Math.random();
             const kind = r < 0.16 ? 0 : r < 0.74 ? 1 : 2; // 0=police, 1=scooter, 2=pedestrian
-            st.obstacles.push([laneX, -8 - i * 4, kind]);
+            if (kind === 2) {
+              if (Math.random() < 0.48) {
+                // Crowd of 2-3 pedestrians stuck in the middle lanes!
+                const crowdCount = Math.random() < 0.5 ? 3 : 2;
+                const centerX = 40 + Math.random() * 20;
+                for (let c = 0; c < crowdCount; c++) {
+                  const px = Math.max(20, Math.min(80, centerX + (c - 1) * 7.5));
+                  const py = -8 - i * 4 - (c % 2) * 3;
+                  // Slight hesitant shuffle in the middle of the road
+                  st.obstacles.push([px, py, 2, (Math.random() - 0.5) * 6]);
+                }
+              } else {
+                // Fast jaywalker dashing across lanes from left or right curb!
+                const fromLeft = Math.random() < 0.5;
+                const startX = fromLeft ? 16 : 84;
+                const dashVx = (fromLeft ? 1 : -1) * (28 + Math.random() * 16);
+                st.obstacles.push([startX, -8 - i * 4, 2, dashVx]);
+              }
+            } else {
+              st.obstacles.push([laneX, -8 - i * 4, kind, 0]);
+            }
           }
         }
 
@@ -154,22 +175,29 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
         st.pickups = nextPickups;
 
         // Advance obstacles & check collision
-        const nextObstacles: [number, number, number][] = [];
-        for (const [ox, oy, kind] of st.obstacles) {
+        const nextObstacles: [number, number, number, number][] = [];
+        for (const [ox, oy, kind, ovx] of st.obstacles) {
           const speedMult = kind === 0 ? 1.1 : kind === 1 ? 0.96 : 0.72;
           const ny = oy + roadSpeed * speedMult * dt;
           if (ny > 110) continue;
           let nx = ox;
+          let nvx = ovx;
           if (kind === 0 && st.stars >= 3 && ny > 15 && ny < 68) {
             const steer = Math.sign(st.carX - ox) * (st.stars >= 5 ? 11 : 6.5) * dt;
             nx = Math.max(17, Math.min(83, ox + steer));
           } else if (kind === 2) {
-            // Pedestrians slowly cross horizontally across lanes
-            const crossDir = Math.floor(ox) % 2 === 0 ? 1 : -1;
-            nx = Math.max(17, Math.min(83, ox + crossDir * 9 * dt));
+            // Fast jaywalkers dash across lanes (bouncing off curbs); stuck crowds shuffle in middle
+            nx = ox + nvx * dt;
+            if (nx < 16) {
+              nx = 16;
+              nvx = Math.abs(nvx);
+            } else if (nx > 84) {
+              nx = 84;
+              nvx = -Math.abs(nvx);
+            }
           }
-          const hitW = kind === 2 ? 6.0 : kind === 1 ? 6.2 : 7.2;
-          const hitH = kind === 2 ? 7.2 : kind === 1 ? 9.2 : 10.2;
+          const hitW = kind === 2 ? 5.6 : kind === 1 ? 6.2 : 7.2;
+          const hitH = kind === 2 ? 7.0 : kind === 1 ? 9.2 : 10.2;
 
           // Dimensity Auto ADAS Auto-Swerve! Detects imminent collision ahead & swerves to safe lane!
           if (
@@ -215,7 +243,7 @@ export const ViceCityMobile: React.FC<ViceCityMobileProps> = ({
               navigator.vibrate?.(100);
             }
           }
-          nextObstacles.push([nx, ny, kind]);
+          nextObstacles.push([nx, ny, kind, nvx]);
         }
         st.obstacles = nextObstacles;
 

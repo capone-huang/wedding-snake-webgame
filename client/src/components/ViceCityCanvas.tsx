@@ -123,13 +123,9 @@ export const ViceCityCanvas: React.FC<ViceCityCanvasProps> = ({
       const x = px(ox);
       const y = px(oy);
       if (kind === 2) {
-        // Crossing Pedestrian (光復路行人)
+        // Crossing Pedestrian (光復路行人 — no outer ring!)
         ctx.save();
-        ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
-        ctx.beginPath();
-        ctx.arc(x, y, s * 0.05, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.font = `${Math.max(18, Math.floor(s * 0.082))}px system-ui, sans-serif`;
+        ctx.font = `${Math.max(19, Math.floor(s * 0.084))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('🚶', x, y);
