@@ -218,29 +218,88 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
     }
     ctx.restore();
 
-    // Player Starfighter at y = 90
+    // Player Ace Starfighter (天璣旗艦戰機) at y = 90
     const shipX = px(frame.shipX);
     const shipY = px(90);
-    const sw = Math.max(10, s * 0.045);
+    const sw = Math.max(12, s * 0.052);
+    const flame = sw * (0.55 + Math.sin(nowMs / 45) * 0.22);
+
     ctx.save();
-    ctx.fillStyle = color;
+    // 1. Twin animated afterburner flames
+    ctx.fillStyle = '#38bdf8';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    for (const offset of [-sw * 0.34, sw * 0.34]) {
+      ctx.beginPath();
+      ctx.moveTo(shipX + offset - sw * 0.14, shipY + sw * 0.55);
+      ctx.lineTo(shipX + offset, shipY + sw * 0.55 + flame);
+      ctx.lineTo(shipX + offset + sw * 0.14, shipY + sw * 0.55);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.moveTo(shipX - sw * 0.14, shipY + sw * 0.58);
+    ctx.lineTo(shipX, shipY + sw * 0.62 + flame * 1.15);
+    ctx.lineTo(shipX + sw * 0.14, shipY + sw * 0.58);
+    ctx.closePath();
+    ctx.fill();
+
+    // 2. Swept main wings & wingtip cannons
     ctx.shadowColor = color;
     ctx.shadowBlur = 14;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(shipX, shipY - sw * 1.1);
-    ctx.lineTo(shipX + sw * 1.1, shipY + sw * 0.85);
-    ctx.lineTo(shipX + sw * 0.35, shipY + sw * 0.55);
-    ctx.lineTo(shipX - sw * 0.35, shipY + sw * 0.55);
-    ctx.lineTo(shipX - sw * 1.1, shipY + sw * 0.85);
+    ctx.moveTo(shipX, shipY - sw * 1.25); // sharp nose
+    ctx.lineTo(shipX + sw * 0.32, shipY - sw * 0.35);
+    ctx.lineTo(shipX + sw * 1.35, shipY + sw * 0.45); // right outer wingtip
+    ctx.lineTo(shipX + sw * 1.18, shipY + sw * 0.78);
+    ctx.lineTo(shipX + sw * 0.48, shipY + sw * 0.52);
+    ctx.lineTo(shipX + sw * 0.32, shipY + sw * 0.72);
+    ctx.lineTo(shipX - sw * 0.32, shipY + sw * 0.72);
+    ctx.lineTo(shipX - sw * 0.48, shipY + sw * 0.52);
+    ctx.lineTo(shipX - sw * 1.18, shipY + sw * 0.78);
+    ctx.lineTo(shipX - sw * 1.35, shipY + sw * 0.45); // left outer wingtip
+    ctx.lineTo(shipX - sw * 0.32, shipY - sw * 0.35);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
+
+    // 3. White armor fuselage overlay
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
-    ctx.moveTo(shipX, shipY - sw * 0.65);
-    ctx.lineTo(shipX + sw * 0.25, shipY + sw * 0.2);
-    ctx.lineTo(shipX - sw * 0.25, shipY + sw * 0.2);
+    ctx.moveTo(shipX, shipY - sw * 1.18);
+    ctx.lineTo(shipX + sw * 0.36, shipY + sw * 0.42);
+    ctx.lineTo(shipX, shipY + sw * 0.58);
+    ctx.lineTo(shipX - sw * 0.36, shipY + sw * 0.42);
     ctx.closePath();
     ctx.fill();
+
+    // 4. MediaTek Orange wing accent stripes & wingtip gun barrels
+    ctx.fillStyle = '#f39800';
+    ctx.fillRect(shipX - sw * 1.15, shipY + sw * 0.05, sw * 0.16, sw * 0.52);
+    ctx.fillRect(shipX + sw * 0.99, shipY + sw * 0.05, sw * 0.16, sw * 0.52);
+    if ((frame.weaponLevel || 1) >= 2) {
+      // Glowing upgraded wingtip cannons at NPU LV2+
+      ctx.fillStyle = '#22d3ee';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 10;
+      ctx.fillRect(shipX - sw * 1.13, shipY - sw * 0.2, sw * 0.12, sw * 0.32);
+      ctx.fillRect(shipX + sw * 1.01, shipY - sw * 0.2, sw * 0.12, sw * 0.32);
+    }
+
+    // 5. Glowing cyan cockpit canopy
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#0ea5e9';
+    ctx.beginPath();
+    ctx.ellipse(shipX, shipY - sw * 0.22, sw * 0.17, sw * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath();
+    ctx.ellipse(shipX - sw * 0.04, shipY - sw * 0.32, sw * 0.06, sw * 0.15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
 
     // Top-left HUD on canvas (Wave, Weapon Lv & Hearts)
