@@ -78,28 +78,71 @@ export const GalaxianCanvas: React.FC<GalaxianCanvasProps> = ({
 
     const px = (v: number) => (v / 100) * s;
 
-    // Draw enemies (Galaxian style winged bugs)
+    // Draw enemies (Classic Galaxian Space-Bug / Cyber-Bee with flapping wings & antennae!)
+    const nowMs = Date.now();
     for (const [ex, ey, kind] of frame.enemies) {
       const x = px(ex);
       const y = px(ey);
-      const sz = Math.max(6, s * 0.032);
+      const sz = Math.max(7, s * 0.036);
+      const flap = Math.sin(nowMs / 85 + ex * 0.4) * sz * 0.32;
+      const bodyColor = kind === 2 ? '#fbbf24' : kind === 1 ? '#f43f5e' : '#a855f7';
+      const wingColor = kind === 2 ? '#fde047' : kind === 1 ? '#fb7185' : '#38bdf8';
+
       ctx.save();
-      ctx.fillStyle = kind === 2 ? '#fbbf24' : kind === 1 ? '#f43f5e' : '#a855f7';
-      ctx.shadowColor = ctx.fillStyle;
-      ctx.shadowBlur = 8;
-      // Wings + body
+      ctx.shadowColor = bodyColor;
+      ctx.shadowBlur = 9;
+
+      // 1. Flapping insect wings (upper + lower wing pairs)
+      ctx.fillStyle = wingColor;
+      ctx.globalAlpha = 0.85;
+      // Left upper wing
       ctx.beginPath();
-      ctx.moveTo(x, y + sz * 0.8);
-      ctx.lineTo(x - sz * 1.1, y - sz * 0.4);
-      ctx.lineTo(x - sz * 0.4, y - sz * 0.8);
-      ctx.lineTo(x + sz * 0.4, y - sz * 0.8);
-      ctx.lineTo(x + sz * 1.1, y - sz * 0.4);
-      ctx.closePath();
+      ctx.ellipse(x - sz * 0.95, y - sz * 0.15 + flap, sz * 0.72, sz * 0.34, -0.35, 0, Math.PI * 2);
       ctx.fill();
-      // Alien eyes
+      // Right upper wing
+      ctx.beginPath();
+      ctx.ellipse(x + sz * 0.95, y - sz * 0.15 + flap, sz * 0.72, sz * 0.34, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      // Lower hind wings
+      ctx.beginPath();
+      ctx.ellipse(x - sz * 0.65, y + sz * 0.38 - flap * 0.6, sz * 0.45, sz * 0.22, -0.5, 0, Math.PI * 2);
+      ctx.ellipse(x + sz * 0.65, y + sz * 0.38 - flap * 0.6, sz * 0.45, sz * 0.22, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 2. Two curved bug antennae (觸角)
+      ctx.strokeStyle = bodyColor;
+      ctx.lineWidth = Math.max(1.4, sz * 0.15);
+      ctx.beginPath();
+      ctx.moveTo(x - sz * 0.22, y - sz * 0.55);
+      ctx.quadraticCurveTo(x - sz * 0.55, y - sz * 1.1, x - sz * 0.75, y - sz * 0.95);
+      ctx.moveTo(x + sz * 0.22, y - sz * 0.55);
+      ctx.quadraticCurveTo(x + sz * 0.55, y - sz * 1.1, x + sz * 0.75, y - sz * 0.95);
+      ctx.stroke();
+
+      // 3. Segmented insect thorax & abdomen
+      ctx.fillStyle = bodyColor;
+      ctx.beginPath();
+      ctx.ellipse(x, y + sz * 0.05, sz * 0.46, sz * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bee / bug dark stripes across abdomen
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x - sz * 0.38, y + sz * 0.12, sz * 0.76, sz * 0.15);
+      ctx.fillRect(x - sz * 0.3, y + sz * 0.4, sz * 0.6, sz * 0.14);
+
+      // 4. Mandibles / pincers pointing down + glowing compound eyes
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x - sz * 0.35, y - sz * 0.25, sz * 0.22, sz * 0.22);
-      ctx.fillRect(x + sz * 0.13, y - sz * 0.25, sz * 0.22, sz * 0.22);
+      ctx.beginPath();
+      ctx.arc(x - sz * 0.22, y - sz * 0.28, sz * 0.18, 0, Math.PI * 2);
+      ctx.arc(x + sz * 0.22, y - sz * 0.28, sz * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(x - sz * 0.22, y - sz * 0.28, sz * 0.09, 0, Math.PI * 2);
+      ctx.arc(x + sz * 0.22, y - sz * 0.28, sz * 0.09, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
     }
 
